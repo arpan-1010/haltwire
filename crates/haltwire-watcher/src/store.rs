@@ -1,5 +1,6 @@
 use haltwire_core::rules::{Alert, Features};
 use rusqlite::{params, Connection, OptionalExtension};
+use haltwire_core::schema::SCHEMA;
 
 pub struct Record {
     pub tx_hash: String,
@@ -12,26 +13,13 @@ pub struct Store {
     conn: Connection,
 }
 
-const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS blocks (number INTEGER PRIMARY KEY, hash TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS observations (
-    block_number INTEGER NOT NULL, tx_hash TEXT NOT NULL, target TEXT NOT NULL,
-    outflow_bps INTEGER, reentry_depth INTEGER, price_move_bps INTEGER,
-    operator_withdrawal INTEGER, limit_hit INTEGER, reverted INTEGER,
-    PRIMARY KEY (tx_hash, target));
-CREATE TABLE IF NOT EXISTS alerts (
-    block_number INTEGER NOT NULL, tx_hash TEXT NOT NULL, target TEXT NOT NULL,
-    rule TEXT NOT NULL, severity TEXT NOT NULL, block_time INTEGER NOT NULL,
-    detected_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER)),
-    PRIMARY KEY (tx_hash, target, rule));
-";
-
 impl Store {
     pub fn open(path: &str) -> rusqlite::Result<Self> {
         Self::init(Connection::open(path)?)
     }
 
     fn init(conn: Connection) -> rusqlite::Result<Self> {
+        conn.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
         conn.execute_batch(SCHEMA)?;
         Ok(Self { conn })
     }

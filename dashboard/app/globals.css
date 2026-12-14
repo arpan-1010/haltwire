@@ -1,0 +1,20 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d9dde3, #2a2f37);
+  --muted: light-dark(#5d6673, #9aa4b2);
+  --critical: light-dark(#c62828, #ff6b6b);
+  --warning: light-dark(#9a6700, #f2c14e);
+}
+body { margin: 0; font-family: system-ui, sans-serif; }
+main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+.muted { color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.card strong { display: block; font-size: 1.6rem; }
+.filters { display: flex; gap: 8px; margin: 24px 0 12px; }
+button { padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+button[aria-pressed="true"] { font-weight: 700; border-color: currentColor; }
+ol { list-style: none; padding: 0; display: grid; gap: 8px; }
+.critical { border-left: 4px solid var(--critical); }
+.warning { border-left: 4px solid var(--warning); }
+code { overflow-wrap: anywhere; }

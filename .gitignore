@@ -8,3 +8,5 @@ contracts/cache/
 contracts/broadcast/
 next-env.d.ts
 *.tsbuildinfo*.db
+*.db-*
+.env.demo
