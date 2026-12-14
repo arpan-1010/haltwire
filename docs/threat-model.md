@@ -89,3 +89,5 @@ Consensus attacks, compromised compiler, stolen admin multisig, mainnet funds.
 - A reactive pause cannot undo a confirmed transaction.
 - Getting ahead of a pending attack is never guaranteed.
 - Draining slowly below the limit can evade the on-chain check.
+- A large deposit before a new window raises the limit for that window.
+- Depositors above the limit must withdraw over several windows.

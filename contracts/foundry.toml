@@ -4,3 +4,5 @@ out = "out"
 libs = ["lib"]
 solc = "0.8.28"
 remappings = ["@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/"]
+[lint]
+exclude_lints = ["screaming-snake-case-immutable"]
