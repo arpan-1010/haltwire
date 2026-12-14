@@ -7,4 +7,4 @@ contracts/out/
 contracts/cache/
 contracts/broadcast/
 next-env.d.ts
-*.tsbuildinfo
+*.tsbuildinfo*.db
