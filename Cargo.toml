@@ -1,0 +1,3 @@
+[workspace]
+resolver = "3"
+members = ["crates/haltwire-api","crates/haltwire-core", "crates/haltwire-guardian", "crates/haltwire-ml", "crates/haltwire-watcher"]
