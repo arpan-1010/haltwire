@@ -9,6 +9,7 @@ import {MockAMM} from "../src/mocks/MockAMM.sol";
 import {MockFlashLender} from "../src/mocks/MockFlashLender.sol";
 import {ReentrancyAttacker} from "../src/attackers/ReentrancyAttacker.sol";
 import {PriceAttacker} from "../src/attackers/PriceAttacker.sol";
+import {BenignTrader} from "../src/mocks/BenignTrader.sol";
 
 contract DeployDemo is Script {
     address admin;
@@ -59,5 +60,6 @@ contract DeployDemo is Script {
         console.log("AMM", address(amm));
         console.log("LENDER", address(lender));
         console.log("ATTACKER_PRICE", address(new PriceAttacker(flash, lender)));
+        console.log("TRADER", address(new BenignTrader(lender)));
     }
 }
