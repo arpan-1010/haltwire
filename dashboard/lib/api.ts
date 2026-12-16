@@ -23,3 +23,18 @@ export async function getJson<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(`${path} returned ${response.status}`);
   return (await response.json()) as T;
 }
+
+export type Explanation = { source: "llm" | "template"; text: string; model: string | null };
+export type AppConfig = { demo: boolean; llm: boolean };
+export type Scenario = "reentrancy" | "operator" | "price";
+export type SimulationStep = { name: string; tx: string; ok: boolean };
+
+export async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error((await response.text()) || `${path} returned ${response.status}`);
+  return (await response.json()) as T;
+}

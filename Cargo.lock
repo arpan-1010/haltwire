@@ -2016,10 +2016,13 @@ dependencies = [
 name = "haltwire-api"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "axum",
  "haltwire-core",
+ "reqwest",
  "rusqlite",
  "serde",
+ "serde_json",
  "tokio",
 ]
 

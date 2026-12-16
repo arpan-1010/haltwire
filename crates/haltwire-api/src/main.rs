@@ -1,29 +1,41 @@
+mod demo;
+mod explain;
 mod queries;
 
-use std::sync::Arc;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
+use anyhow::{Context, Result};
 use axum::{
     extract::{Query, State},
     http::StatusCode,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
+use demo::{DemoConfig, Scenario, Step};
+use explain::{Explanation, LlmConfig};
 use queries::{AlertRow, Stats};
 use rusqlite::{Connection, OpenFlags};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-type Db = Arc<str>;
-type ApiError = (StatusCode, &'static str);
-
-const UNAVAILABLE: ApiError = (StatusCode::SERVICE_UNAVAILABLE, "database unavailable");
-
-#[derive(Deserialize)]
-struct AlertQuery {
-    severity: Option<String>,
-    limit: Option<u32>,
+struct AppState {
+    db: Arc<str>,
+    http: reqwest::Client,
+    llm: Option<LlmConfig>,
+    demo: Option<DemoConfig>,
+    cache: Mutex<HashMap<(String, String), Explanation>>,
 }
 
-async fn read<T, F>(db: Db, query: F) -> Result<Json<T>, ApiError>
+type Shared = Arc<AppState>;
+type ApiError = (StatusCode, String);
+
+fn unavailable() -> ApiError {
+    (StatusCode::SERVICE_UNAVAILABLE, "database unavailable".into())
+}
+
+async fn read<T, F>(db: Arc<str>, query: F) -> Result<T, ApiError>
 where
     T: Send + 'static,
     F: FnOnce(&Connection) -> rusqlite::Result<T> + Send + 'static,
@@ -33,32 +45,116 @@ where
         query(&conn)
     })
     .await
-    .map_err(|_| UNAVAILABLE)?
-    .map(Json)
+    .map_err(|_| unavailable())?
     .map_err(|e| {
         eprintln!("query failed: {e}");
-        UNAVAILABLE
+        unavailable()
     })
 }
 
-async fn alerts(State(db): State<Db>, Query(q): Query<AlertQuery>) -> Result<Json<Vec<AlertRow>>, ApiError> {
-    let limit = q.limit.unwrap_or(100).clamp(1, 500);
-    read(db, move |c| queries::alerts(c, q.severity.as_deref(), limit)).await
+#[derive(Deserialize)]
+struct AlertQuery {
+    severity: Option<String>,
+    limit: Option<u32>,
 }
 
-async fn stats(State(db): State<Db>) -> Result<Json<Stats>, ApiError> {
-    read(db, queries::stats).await
+async fn alerts(State(s): State<Shared>, Query(q): Query<AlertQuery>) -> Result<Json<Vec<AlertRow>>, ApiError> {
+    let limit = q.limit.unwrap_or(100).clamp(1, 500);
+    read(s.db.clone(), move |c| queries::alerts(c, q.severity.as_deref(), limit)).await.map(Json)
+}
+
+async fn stats(State(s): State<Shared>) -> Result<Json<Stats>, ApiError> {
+    read(s.db.clone(), queries::stats).await.map(Json)
+}
+
+#[derive(Serialize)]
+struct PublicConfig {
+    demo: bool,
+    llm: bool,
+}
+
+async fn config(State(s): State<Shared>) -> Json<PublicConfig> {
+    Json(PublicConfig { demo: s.demo.is_some(), llm: s.llm.is_some() })
+}
+
+#[derive(Deserialize)]
+struct ExplainQuery {
+    tx: String,
+    target: String,
+}
+
+async fn explain(State(s): State<Shared>, Query(q): Query<ExplainQuery>) -> Result<Json<Explanation>, ApiError> {
+    let key = (q.tx.clone(), q.target.clone());
+    let cached = s.cache.lock().unwrap().get(&key).cloned();
+    if let Some(hit) = cached {
+        return Ok(Json(hit));
+    }
+
+    let facts = read(s.db.clone(), move |c| queries::facts(c, &q.tx, &q.target))
+        .await?
+        .ok_or((StatusCode::NOT_FOUND, "unknown incident".to_string()))?;
+
+    let template = || Explanation { source: "template", text: explain::fallback(&facts), model: None };
+    let explanation = match &s.llm {
+        Some(cfg) => match explain::ask(&s.http, cfg, &facts).await {
+            Ok(text) => Explanation { source: "llm", text, model: Some(cfg.model.clone()) },
+            Err(e) => {
+                eprintln!("llm failed, using template: {e:#}");
+                template()
+            }
+        },
+        None => template(),
+    };
+    if explanation.source == "llm" {
+        s.cache.lock().unwrap().insert(key, explanation.clone());
+    }
+    Ok(Json(explanation))
+}
+
+#[derive(Deserialize)]
+struct SimulateRequest {
+    scenario: String,
+}
+
+async fn simulate(State(s): State<Shared>, Json(req): Json<SimulateRequest>) -> Result<Json<Vec<Step>>, ApiError> {
+    let demo = s.demo.as_ref().ok_or((StatusCode::NOT_FOUND, "demo mode is disabled".to_string()))?;
+    let scenario = Scenario::parse(&req.scenario).ok_or((StatusCode::BAD_REQUEST, "unknown scenario".to_string()))?;
+    demo::run(&s.http, demo, scenario)
+        .await
+        .map(Json)
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("{e:#}")))
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let db: Db = std::env::var("DB_PATH").unwrap_or_else(|_| "haltwire.db".into()).into();
-    let bind = std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1:4000".into());
+async fn main() -> Result<()> {
+    let var = |k: &str| std::env::var(k).ok();
+    let llm = var("LLM_BASE_URL")
+        .map(|base_url| -> Result<LlmConfig> {
+            Ok(LlmConfig {
+                base_url,
+                model: var("LLM_MODEL").context("set LLM_MODEL when LLM_BASE_URL is set")?,
+                api_key: var("LLM_API_KEY"),
+            })
+        })
+        .transpose()?;
 
+    let state = Arc::new(AppState {
+        db: var("DB_PATH").unwrap_or_else(|| "haltwire.db".into()).into(),
+        http: reqwest::Client::new(),
+        llm,
+        demo: DemoConfig::from_env()?,
+        cache: Mutex::new(HashMap::new()),
+    });
+    println!("llm {}, demo mode {}", state.llm.is_some(), state.demo.is_some());
+
+    let bind = var("BIND").unwrap_or_else(|| "127.0.0.1:4000".into());
     let app = Router::new()
         .route("/api/alerts", get(alerts))
         .route("/api/stats", get(stats))
-        .with_state(db);
+        .route("/api/config", get(config))
+        .route("/api/explain", get(explain))
+        .route("/api/simulate", post(simulate))
+        .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     println!("API listening on http://{bind}");

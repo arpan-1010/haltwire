@@ -1,4 +1,4 @@
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -63,6 +63,50 @@ pub fn stats(conn: &Connection) -> rusqlite::Result<Stats> {
     )
 }
 
+#[derive(Debug, Clone)]
+pub struct Facts {
+    pub block: i64,
+    pub outflow_bps: i64,
+    pub reentry_depth: i64,
+    pub price_move_bps: i64,
+    pub operator_withdrawal: bool,
+    pub limit_hit: bool,
+    pub reverted: bool,
+    /// (rule, severity)
+    pub rules: Vec<(String, String)>,
+}
+
+pub fn facts(conn: &Connection, tx_hash: &str, target: &str) -> rusqlite::Result<Option<Facts>> {
+    let found = conn
+        .query_row(
+            "SELECT block_number, outflow_bps, reentry_depth, price_move_bps,
+                    operator_withdrawal, limit_hit, reverted
+             FROM observations WHERE tx_hash = ?1 AND target = ?2",
+            params![tx_hash, target],
+            |r| {
+                Ok(Facts {
+                    block: r.get(0)?,
+                    outflow_bps: r.get(1)?,
+                    reentry_depth: r.get(2)?,
+                    price_move_bps: r.get(3)?,
+                    operator_withdrawal: r.get(4)?,
+                    limit_hit: r.get(5)?,
+                    reverted: r.get(6)?,
+                    rules: Vec::new(),
+                })
+            },
+        )
+        .optional()?;
+    let Some(mut facts) = found else { return Ok(None) };
+
+    let mut stmt = conn
+        .prepare("SELECT rule, severity FROM alerts WHERE tx_hash = ?1 AND target = ?2 ORDER BY rule")?;
+    facts.rules = stmt
+        .query_map(params![tx_hash, target], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(facts))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,5 +137,18 @@ mod tests {
         let s = stats(&db()).unwrap();
         assert_eq!((s.critical, s.warning), (1, 1));
         assert_eq!(s.avg_delay_seconds, Some(2.0));
+    }
+
+    #[test]
+    fn loads_facts_for_one_incident() {
+        let conn = db();
+        conn.execute_batch(
+            "INSERT INTO observations VALUES (1, 'a', 't', 10000, 11, 0, 0, 0, 0);",
+        )
+        .unwrap();
+        let f = facts(&conn, "a", "t").unwrap().unwrap();
+        assert_eq!((f.outflow_bps, f.reentry_depth), (10000, 11));
+        assert_eq!(f.rules, vec![("reentrancy".to_string(), "critical".to_string())]);
+        assert!(facts(&conn, "zzz", "t").unwrap().is_none());
     }
 }

@@ -2,6 +2,8 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import IncidentCard from "../components/IncidentCard";
+import SimulatePanel from "../components/SimulatePanel";
 import { getJson, type Alert, type Stats } from "../lib/api";
 import { groupIncidents } from "../lib/incidents";
 
@@ -47,6 +49,8 @@ export default function Home() {
         ))}
       </section>
 
+      <SimulatePanel />
+
       <div className="filters">
         {FILTERS.map((f) => (
           <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
@@ -58,14 +62,7 @@ export default function Home() {
       {alerts.isSuccess && incidents.length === 0 && <p className="muted">No incidents.</p>}
       <ol>
         {incidents.map((i) => (
-          <li className={`card ${i.severity}`} key={i.key}>
-            <b>{i.severity.toUpperCase()}</b>: {i.rules.join(", ")}
-            <div className="muted">
-              Block {i.block} at {new Date(i.time * 1000).toLocaleTimeString()}
-            </div>
-            <div>Contract <code>{i.target}</code></div>
-            <div>Transaction <code>{i.txHash}</code></div>
-          </li>
+          <IncidentCard key={i.key} incident={i} />
         ))}
       </ol>
     </main>
