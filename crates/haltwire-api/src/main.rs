@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 struct AppState {
     db: Arc<str>,
+    guardian_db: Arc<str>,
     http: reqwest::Client,
     llm: Option<LlmConfig>,
     demo: Option<DemoConfig>,
@@ -125,6 +126,31 @@ async fn simulate(State(s): State<Shared>, Json(req): Json<SimulateRequest>) -> 
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("{e:#}")))
 }
 
+#[derive(Serialize)]
+struct Health {
+    watcher_age_seconds: Option<i64>,
+    guardian_age_seconds: Option<i64>,
+}
+
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+async fn health(State(s): State<Shared>) -> Result<Json<Health>, ApiError> {
+    let now = unix_now();
+    let watcher = read(s.db.clone(), queries::watcher_beat).await?;
+    let guardian = if std::path::Path::new(&*s.guardian_db).exists() {
+        read(s.guardian_db.clone(), queries::guardian_beat).await.ok().flatten()
+    } else {
+        None
+    };
+    let age = |beat: Option<i64>| beat.map(|b| (now - b).max(0));
+    Ok(Json(Health { watcher_age_seconds: age(watcher), guardian_age_seconds: age(guardian) }))
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let var = |k: &str| std::env::var(k).ok();
@@ -140,6 +166,7 @@ async fn main() -> Result<()> {
 
     let state = Arc::new(AppState {
         db: var("DB_PATH").unwrap_or_else(|| "haltwire.db".into()).into(),
+        guardian_db: var("GUARDIAN_DB").unwrap_or_else(|| "guardian.db".into()).into(),
         http: reqwest::Client::new(),
         llm,
         demo: DemoConfig::from_env()?,
@@ -154,6 +181,7 @@ async fn main() -> Result<()> {
         .route("/api/config", get(config))
         .route("/api/explain", get(explain))
         .route("/api/simulate", post(simulate))
+        .route("/api/health", get(health))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;

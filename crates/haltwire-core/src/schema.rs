@@ -11,4 +11,5 @@ CREATE TABLE IF NOT EXISTS alerts (
     detected_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER)),
     PRIMARY KEY (tx_hash, target, rule));
 CREATE INDEX IF NOT EXISTS alerts_by_block ON alerts (block_number);
+CREATE TABLE IF NOT EXISTS heartbeat (name TEXT PRIMARY KEY, at INTEGER NOT NULL);
 ";

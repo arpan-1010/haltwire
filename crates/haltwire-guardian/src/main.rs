@@ -16,8 +16,8 @@ use alloy::{
 };
 use anyhow::{anyhow, Context, Result};
 use ledger::{Action, Ledger};
-use policy::{decide, Decision};
-use rusqlite::{Connection, OpenFlags};
+use policy::{decide, watcher_change, Decision, StaleChange};
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 sol! {
     #[sol(rpc)]
@@ -36,6 +36,7 @@ struct Config {
     protected: Vec<Address>,
     daily_limit: u32,
     webhook: Option<String>,
+    stale_secs: i64,
 }
 
 impl Config {
@@ -53,6 +54,7 @@ impl Config {
                 .collect::<Result<_, _>>()?,
             daily_limit: var("GUARDIAN_DAILY_LIMIT").map(|s| s.parse()).transpose()?.unwrap_or(3),
             webhook: var("DISCORD_WEBHOOK_URL"),
+            stale_secs: var("WATCHER_STALE_SECS").map(|s| s.parse()).transpose()?.unwrap_or(20),
         })
     }
 }
@@ -105,7 +107,14 @@ async fn main() -> Result<()> {
         if config.webhook.is_some() { "on" } else { "off" },
     );
 
+    let mut watcher_stale = false;
     loop {
+        if let Err(e) = ledger.beat(unix_now()?) {
+            eprintln!("heartbeat failed: {e}");
+        }
+        if let Err(e) = check_watcher(&config, &http, &mut watcher_stale).await {
+            eprintln!("watcher check failed: {e:#}");
+        }
         if let Err(e) = tick(&config, &provider, &ledger, &http).await {
             eprintln!("guardian error, will retry: {e:#}");
         }
@@ -210,5 +219,33 @@ async fn tick<P: alloy::providers::Provider>(
     }
 
     ledger.set_cursor(newest)?;
+    Ok(())
+}
+
+async fn check_watcher(config: &Config, http: &reqwest::Client, was_stale: &mut bool) -> Result<()> {
+    let source = Connection::open_with_flags(&config.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let beat: Option<i64> = source
+        .query_row("SELECT at FROM heartbeat WHERE name = 'watcher'", [], |r| r.get(0))
+        .optional()?;
+    let Some(beat) = beat else { return Ok(()) };
+    let age = unix_now()? - beat;
+
+    let text = match watcher_change(age, config.stale_secs, *was_stale) {
+        StaleChange::Unchanged => return Ok(()),
+        StaleChange::BecameStale => {
+            *was_stale = true;
+            format!("Haltwire WARNING: watcher has not reported for {age}s. Detection and automatic pausing are down.")
+        }
+        StaleChange::Recovered => {
+            *was_stale = false;
+            "Haltwire: watcher is reporting again.".to_string()
+        }
+    };
+    println!("{text}");
+    if let Some(url) = &config.webhook {
+        if let Err(e) = notify::discord(http, url, &text).await {
+            eprintln!("discord failed: {e:#}");
+        }
+    }
     Ok(())
 }

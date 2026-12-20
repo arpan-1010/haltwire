@@ -55,6 +55,7 @@ async fn main() -> Result<()> {
 
 async fn tick<P: Provider>(p: &P, store: &mut Store, config: &Config) -> Result<()> {
     let head = p.get_block_number().await?;
+    store.beat(unix_now()?)?; // only reached when the RPC answered
     let mut next = match store.last_block()? {
         Some(last) => last + 1,
         None => config.start_block.unwrap_or(head).max(1),
@@ -159,4 +160,8 @@ async fn process_block<P: Provider>(p: &P, store: &mut Store, config: &Config, n
 
 fn record(tx_hash: String, target: Address, features: Features, alerts: Vec<Alert>) -> Record {
     Record { tx_hash, target: target.to_string(), features, alerts }
+}
+
+fn unix_now() -> Result<i64> {
+    Ok(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() as i64)
 }

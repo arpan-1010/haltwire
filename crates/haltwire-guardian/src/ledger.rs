@@ -63,6 +63,15 @@ impl Ledger {
         )?;
         Ok(())
     }
+
+    pub fn beat(&self, now: i64) -> rusqlite::Result<()> {
+        self.conn.execute(
+            "INSERT INTO state VALUES ('heartbeat', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [now],
+        )?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -94,5 +103,13 @@ mod tests {
         l.record(&action(300, "already paused")).unwrap();
         l.record(&action(50, "paused")).unwrap();
         assert_eq!(l.actions_since(100).unwrap(), 2);
+    }
+
+    #[test]
+    fn beat_is_stored() {
+        let l = ledger();
+        l.beat(42).unwrap();
+        let v: i64 = l.conn.query_row("SELECT value FROM state WHERE key = 'heartbeat'", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 42);
     }
 }

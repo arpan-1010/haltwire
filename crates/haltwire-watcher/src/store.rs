@@ -68,6 +68,15 @@ impl Store {
         tx.execute("DELETE FROM blocks WHERE number >= ?1", [n])?;
         tx.commit()
     }
+
+    pub fn beat(&self, now: i64) -> rusqlite::Result<()> {
+        self.conn.execute(
+            "INSERT INTO heartbeat VALUES ('watcher', ?1)
+             ON CONFLICT(name) DO UPDATE SET at = excluded.at",
+            [now],
+        )?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -91,5 +100,14 @@ mod tests {
         s.rollback_from(2).unwrap();
         assert_eq!(s.last_block().unwrap(), Some(1));
         assert_eq!(s.block_hash(2).unwrap(), None);
+    }
+
+    #[test]
+    fn beat_overwrites_the_previous_heartbeat() {
+        let s = store();
+        s.beat(10).unwrap();
+        s.beat(20).unwrap();
+        let at: i64 = s.conn.query_row("SELECT at FROM heartbeat WHERE name = 'watcher'", [], |r| r.get(0)).unwrap();
+        assert_eq!(at, 20);
     }
 }

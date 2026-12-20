@@ -4,8 +4,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import IncidentCard from "../components/IncidentCard";
 import SimulatePanel from "../components/SimulatePanel";
-import { getJson, type Alert, type Stats } from "../lib/api";
+import { getJson, Health, type Alert, type Stats } from "../lib/api";
 import { groupIncidents } from "../lib/incidents";
+import { healthWarnings } from "../lib/health";
 
 const FILTERS = ["all", "critical", "warning"] as const;
 
@@ -25,6 +26,12 @@ export default function Home() {
     placeholderData: keepPreviousData,
   });
 
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: () => getJson<Health>("/api/health"),
+    refetchInterval: 2000,
+  });
+
   const incidents = groupIncidents(alerts.data ?? []);
   const cards = [
     ["Last block", stats.data?.last_block],
@@ -37,6 +44,7 @@ export default function Home() {
   return (
     <main>
       <h1>Haltwire</h1>
+      {health.data && healthWarnings(health.data).map((w) => <p role="alert" key={w}>{w}</p>)}
       {(stats.isError || alerts.isError) && (
         <p role="alert">API unreachable. Data shown may be out of date.</p>
       )}

@@ -107,6 +107,14 @@ pub fn facts(conn: &Connection, tx_hash: &str, target: &str) -> rusqlite::Result
     Ok(Some(facts))
 }
 
+pub fn watcher_beat(conn: &Connection) -> rusqlite::Result<Option<i64>> {
+    conn.query_row("SELECT at FROM heartbeat WHERE name = 'watcher'", [], |r| r.get(0)).optional()
+}
+
+pub fn guardian_beat(conn: &Connection) -> rusqlite::Result<Option<i64>> {
+    conn.query_row("SELECT value FROM state WHERE key = 'heartbeat'", [], |r| r.get(0)).optional()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,5 +158,22 @@ mod tests {
         assert_eq!((f.outflow_bps, f.reentry_depth), (10000, 11));
         assert_eq!(f.rules, vec![("reentrancy".to_string(), "critical".to_string())]);
         assert!(facts(&conn, "zzz", "t").unwrap().is_none());
+    }
+
+    #[test]
+    fn reads_watcher_heartbeat() {
+        let conn = db();
+        assert_eq!(watcher_beat(&conn).unwrap(), None);
+        conn.execute_batch("INSERT INTO heartbeat VALUES ('watcher', 99);").unwrap();
+        assert_eq!(watcher_beat(&conn).unwrap(), Some(99));
+    }
+
+    #[test]
+    fn reads_guardian_heartbeat() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE state (key TEXT PRIMARY KEY, value INTEGER);").unwrap();
+        assert_eq!(guardian_beat(&conn).unwrap(), None);
+        conn.execute_batch("INSERT INTO state VALUES ('heartbeat', 7);").unwrap();
+        assert_eq!(guardian_beat(&conn).unwrap(), Some(7));
     }
 }

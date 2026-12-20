@@ -38,3 +38,5 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
   if (!response.ok) throw new Error((await response.text()) || `${path} returned ${response.status}`);
   return (await response.json()) as T;
 }
+
+export type Health = { watcher_age_seconds: number | null; guardian_age_seconds: number | null };

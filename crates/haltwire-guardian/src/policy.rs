@@ -28,6 +28,22 @@ pub fn decide(
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub enum StaleChange {
+    Unchanged,
+    BecameStale,
+    Recovered,
+}
+
+/// Alerts only when the state changes, so a dead watcher does not spam.
+pub fn watcher_change(age_secs: i64, limit_secs: i64, was_stale: bool) -> StaleChange {
+    match (age_secs > limit_secs, was_stale) {
+        (true, false) => StaleChange::BecameStale,
+        (false, true) => StaleChange::Recovered,
+        _ => StaleChange::Unchanged,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,5 +73,21 @@ mod tests {
     fn stops_at_daily_limit() {
         assert_eq!(decide("critical", true, false, true, 3, 3), Decision::Skip("daily limit reached"));
         assert_eq!(decide("critical", true, false, true, 2, 3), Decision::Pause);
+    }
+
+    #[test]
+    fn alerts_once_when_watcher_goes_stale() {
+        assert_eq!(watcher_change(30, 20, false), StaleChange::BecameStale);
+        assert_eq!(watcher_change(40, 20, true), StaleChange::Unchanged);
+    }
+
+    #[test]
+    fn announces_recovery() {
+        assert_eq!(watcher_change(1, 20, true), StaleChange::Recovered);
+    }
+
+    #[test]
+    fn healthy_watcher_is_quiet() {
+        assert_eq!(watcher_change(5, 20, false), StaleChange::Unchanged);
     }
 }

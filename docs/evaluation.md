@@ -1,32 +1,45 @@
-# Evaluation Results
+# Evaluation
 
-## Attack Detection Rules
+## Setup
+- Chain: local Anvil. Contracts: deliberately vulnerable vault and lender.
+- Model: Isolation Forest, 4 features (outflow, reentry depth, price move, operator flag).
+- Training: <N> normal transactions from scripted users and a benign trader contract
+  (15% reentrant top-ups, 3% large swaps). Threshold <value> at the 99th percentile of a held-out fifth.
+- Evaluation: fresh chain, new random seeds, 618 normal transactions, 12 labelled attacks.
+- Rules were changed once after seeing a first evaluation (reentrancy and price criticals now
+  require outflow of at least 5%). The numbers below are from a run made after that change.
 
-| Attack Type | Outflow | Score | Rules | Model |
-|---|---:|---:|---|---|
-| stealth_op_3 | 299 | 0.7286 | false | true |
-| stealth_op_4 | 399 | 0.7383 | false | true |
-| stealth_borrow | 799 | 0.7525 | false | true |
-| reentrancy | 10000 | 0.7686 | true | true |
-| operator_drain | 5999 | 0.7555 | true | true |
-| price_manip | 4843 | 0.8026 | true | true |
-| sweep_op_0.5pct | 49 | 0.5917 | false | false |
-| sweep_op_1pct | 99 | 0.6703 | false | false |
-| sweep_op_2pct | 199 | 0.7064 | false | true |
-| sweep_op_3pct | 299 | 0.7286 | false | true |
-| sweep_op_5pct | 499 | 0.7524 | false | true |
-| sweep_op_10pct | 999 | 0.7555 | true | true |
-
-## Detection Performance
-
-| Method | Detected | False Alarms per 1000 |
-|---|---:|---:|
+## Results
+| Method | Detected | False alarms per 1,000 |
+|---|---|---|
 | Rules | 4/12 | 0.0 |
 | Model | 10/12 | 12.9 |
 | Both | 10/12 | 12.9 |
 
-## Transaction Statistics
+| Attack | Outflow (bps) | Rules | Model |
+|---|---|---|---|
+| stealth_op_3 | 299 | no | yes |
+| stealth_op_4 | 399 | no | yes |
+| stealth_borrow | 799 | no | yes |
+| reentrancy | 10000 | yes | yes |
+| operator_drain | 5999 | yes | yes |
+| price_manip | 4843 | yes | yes |
+| sweep 0.5% | 49 | no | no |
+| sweep 1% | 99 | no | no |
+| sweep 2% | 199 | no | yes |
+| sweep 3% | 299 | no | yes |
+| sweep 5% | 499 | no | yes |
+| sweep 10% | 999 | yes | yes |
 
-| Metric | Value |
-|---|---:|
-| Normal Transactions | 618 |
+Warnings on honest traffic: 37 reentrancy and 7 price_move (they alert but never pause).
+
+## Limits
+- Detection stops between 99 and 199 bps for the model and at 500 bps for the rules.
+  A patient attacker below about 1.5% per transaction evades both. Only the on-chain limit applies.
+- The model's false alarms come from 8 transactions, so the figure is imprecise.
+- I chose the attack sizes. Attacks with large outflow dominate the set.
+- Reentrancy and price attacks with small outflow are untested.
+- Features other than outflow and the operator flag add little: the model flags what is
+  outside its training range.
+- The guardian pauses only on rule criticals, so it would have stopped 4 of 12 attacks,
+  and none of the first transactions of single-transaction attacks.
