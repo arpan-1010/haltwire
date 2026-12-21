@@ -1,0 +1,73 @@
+building...
+
+== A. training data ==
+50/600
+100/600
+150/600
+200/600
+250/600
+300/600
+350/600
+400/600
+450/600
+500/600
+550/600
+600/600
+50/300
+100/300
+150/300
+200/300
+250/300
+300/300
+last block Some(933), observations 917
+--- window_outflow_bps buckets (honest traffic):
+0|693
+250|128
+500|56
+750|29
+1000|9
+1250|2
+--- window_outflow alerts on honest traffic (should be none or very few):
+window_outflow|critical|11
+window_outflow|warning|85
+--- sender nonce range:
+0|150
+trained on 734, calibrated on 183, threshold 0.6716
+
+== B. evaluation on a fresh chain ==
+50/400
+100/400
+150/400
+200/400
+250/400
+300/400
+350/400
+400/400
+50/200
+100/200
+150/200
+200/200
+sent stealth_op_3
+sent stealth_op_4
+sent stealth_borrow
+sent reentrancy
+sent operator_drain
+sent price_manip
+sent 0.5%
+sent 1%
+sent 2%
+sent 3%
+sent 5%
+sent 10%
+sent slow drain 1/12
+sent slow drain 2/12
+sent slow drain 3/12
+sent slow drain 4/12
+sent slow drain 5/12
+sent slow drain 6/12
+sent slow drain 7/12
+sent slow drain 8/12
+sent slow drain 9/12
+sent slow drain 10/12
+sent slow drain 11/12
+sent slow drain 12/12

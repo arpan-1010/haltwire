@@ -1,0 +1,217 @@
+building...
+
+== A. training data ==
+50/600
+100/600
+150/600
+200/600
+250/600
+300/600
+350/600
+400/600
+450/600
+500/600
+550/600
+600/600
+50/300
+100/300
+150/300
+200/300
+250/300
+300/300
+fresh 10/60
+fresh 20/60
+fresh 30/60
+fresh 40/60
+fresh 50/60
+fresh 60/60
+last block Some(1114), observations 1037
+--- honest sender nonce buckets:
+0-1|126
+10+|868
+2-9|43
+trained on 830, calibrated on 207, threshold 0.6436
+trained on 830, calibrated on 207, threshold 0.6677
+trained on 830, calibrated on 207, threshold 0.6455
+trained on 830, calibrated on 207, threshold 0.6704
+trained on 830, calibrated on 207, threshold 0.6379
+trained on 830, calibrated on 207, threshold 0.6790
+
+== B. evaluation on a fresh chain ==
+50/400
+100/400
+150/400
+200/400
+250/400
+300/400
+350/400
+400/400
+50/200
+100/200
+150/200
+200/200
+fresh 10/30
+fresh 20/30
+fresh 30/30
+sent reentry_lo
+sent reentry_mid
+sent price_small
+sent fresh_reentry_lo
+sent fresh_price_small
+sent stealth_op_3
+sent stealth_op_4
+sent stealth_borrow
+sent reentrancy
+sent operator_drain
+sent price_manip
+sent 0.5%
+sent 1%
+sent 2%
+sent 3%
+sent 5%
+sent 10%
+sent slow drain 1/12
+sent slow drain 2/12
+sent slow drain 3/12
+sent slow drain 4/12
+sent slow drain 5/12
+sent slow drain 6/12
+sent slow drain 7/12
+sent slow drain 8/12
+sent slow drain 9/12
+sent slow drain 10/12
+sent slow drain 11/12
+sent slow drain 12/12
+last block Some(756), observations 707
+
+=== seed 42, WITH nonce (full table) ===
+attack                outflow   window  nonce   score  rules  model
+reentry_lo                 60       60     82  0.6120  false  false
+reentry_mid               301      301     83  0.6972  false   true
+price_small               267      267     84  0.6713  false   true
+fresh_reentry_lo           62       62      0  0.6200  false  false
+fresh_price_small         274      274      0  0.6892  false   true
+stealth_op_3              299      299    118  0.6714  false   true
+stealth_op_4              399      399    119  0.6898  false   true
+stealth_borrow            799      799     85  0.7052  false   true
+reentrancy               9394     9394     86  0.7691   true   true
+operator_drain           5999     5999    120  0.7627   true   true
+price_manip              5117     5117     87  0.7722   true   true
+sweep_op_0.5pct            49       49    121  0.5844  false  false
+sweep_op_1pct              99       99    122  0.6113  false  false
+sweep_op_2pct             199      199    123  0.6491  false   true
+sweep_op_3pct             299      299    124  0.6722  false   true
+sweep_op_5pct             499      499    125  0.7087  false   true
+sweep_op_10pct            999      999    126  0.7467   true   true
+slowdrain_01               99       99    127  0.6147  false  false
+slowdrain_02               99      198    128  0.6133  false  false
+slowdrain_03               99      296    129  0.6245  false  false
+slowdrain_04               99      393    130  0.6326  false  false
+slowdrain_05               99      489    131  0.6384  false  false
+slowdrain_06               99      584    132  0.6451  false   true
+slowdrain_07               99      678    133  0.6550  false   true
+slowdrain_08               99      771    134  0.6677  false   true
+slowdrain_09               99      863    135  0.6764  false   true
+slowdrain_10               99      954    136  0.6810  false   true
+slowdrain_11               99     1045    137  0.6908   true   true
+slowdrain_12               99     1134    138  0.7051   true   true
+
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         20/29                     11.8
+both          20/29                     19.2
+normal transactions: 678
+
+=== seed 42, WITHOUT nonce (full table) ===
+attack                outflow   window  nonce   score  rules  model
+reentry_lo                 60       60      0  0.6146  false  false
+reentry_mid               301      301      0  0.7025  false   true
+price_small               267      267      0  0.7411  false   true
+fresh_reentry_lo           62       62      0  0.6145  false  false
+fresh_price_small         274      274      0  0.7481  false   true
+stealth_op_3              299      299      0  0.6940  false   true
+stealth_op_4              399      399      0  0.7164  false   true
+stealth_borrow            799      799      0  0.7086  false   true
+reentrancy               9394     9394      0  0.7779   true   true
+operator_drain           5999     5999      0  0.7812   true   true
+price_manip              5117     5117      0  0.8102   true   true
+sweep_op_0.5pct            49       49      0  0.5712  false  false
+sweep_op_1pct              99       99      0  0.6306  false  false
+sweep_op_2pct             199      199      0  0.6693  false   true
+sweep_op_3pct             299      299      0  0.6940  false   true
+sweep_op_5pct             499      499      0  0.7336  false   true
+sweep_op_10pct            999      999      0  0.7589   true   true
+slowdrain_01               99       99      0  0.6306  false  false
+slowdrain_02               99      198      0  0.6302  false  false
+slowdrain_03               99      296      0  0.6397  false  false
+slowdrain_04               99      393      0  0.6510  false  false
+slowdrain_05               99      489      0  0.6608  false  false
+slowdrain_06               99      584      0  0.6621  false  false
+slowdrain_07               99      678      0  0.6695  false   true
+slowdrain_08               99      771      0  0.6755  false   true
+slowdrain_09               99      863      0  0.6880  false   true
+slowdrain_10               99      954      0  0.6946  false   true
+slowdrain_11               99     1045      0  0.7012   true   true
+slowdrain_12               99     1134      0  0.7098   true   true
+
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         19/29                     14.7
+both          19/29                     20.6
+normal transactions: 678
+
+=== summary across seeds ===
+--- seed 42 WITH nonce
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         20/29                     11.8
+both          20/29                     19.2
+normal transactions: 678
+--- seed 42 WITHOUT nonce
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         19/29                     14.7
+both          19/29                     20.6
+normal transactions: 678
+--- seed 43 WITH nonce
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         17/29                      5.9
+both          17/29                     14.7
+normal transactions: 678
+--- seed 43 WITHOUT nonce
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         16/29                     17.7
+both          16/29                     23.6
+normal transactions: 678
+--- seed 44 WITH nonce
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         22/29                     13.3
+both          22/29                     19.2
+normal transactions: 678
+--- seed 44 WITHOUT nonce
+method     detected    false alarms per 1000
+rules          6/29                      8.8
+model         17/29                     14.7
+both          17/29                     20.6
+normal transactions: 678
+
+--- alerts by rule:
+large_outflow|critical|3
+large_outflow|warning|1
+operator_withdrawal|critical|2
+price_move|critical|1
+price_move|warning|9
+reentrancy|critical|1
+reentrancy|warning|40
+window_outflow|critical|8
+window_outflow|warning|71
+--- thresholds:
+data/model-s42.json "threshold":0.643629818284316
+data/model-s43.json "threshold":0.6454798155063298
+data/model-s44.json "threshold":0.6379453286550691
+data/model-nononce-s42.json "threshold":0.6676501383581311
+data/model-nononce-s43.json "threshold":0.6704053404403756
+data/model-nononce-s44.json "threshold":0.6789845525105144
