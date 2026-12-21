@@ -118,6 +118,7 @@ attack
 wait_log "Guardian: failed" "$OUT/guardian.log" 40; check "guardian records a failed pause" $?
 [ "$(cast call "$VAULT_A" "paused()(bool)")" = "false" ]; check "vault stays unpaused after the failure" $?
 cast rpc anvil_setBalance "$GUARDIAN_ADDR" 0xde0b6b3a7640000 >/dev/null
+wait_paused true 60; check "guardian retries the failed pause once it has gas" $?
 
 echo; echo "passed: $PASS  failed: $FAIL   (logs in $OUT)"
 [ "$FAIL" -eq 0 ]

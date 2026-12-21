@@ -16,7 +16,7 @@ use alloy::{
 };
 use anyhow::{anyhow, Context, Result};
 use ledger::{Action, Ledger};
-use policy::{decide, watcher_change, Decision, StaleChange};
+use policy::{decide, next_cursor, watcher_change, Decision, StaleChange};
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 sol! {
@@ -115,8 +115,10 @@ async fn main() -> Result<()> {
         if let Err(e) = check_watcher(&config, &http, &mut watcher_stale).await {
             eprintln!("watcher check failed: {e:#}");
         }
-        if let Err(e) = tick(&config, &provider, &ledger, &http).await {
-            eprintln!("guardian error, will retry: {e:#}");
+        match tick(&config, &provider, guardian, &ledger, &http).await {
+            Ok(true) => tokio::time::sleep(Duration::from_secs(5)).await, // a pause failed: wait, then retry
+            Ok(false) => {}
+            Err(e) => eprintln!("guardian error, will retry: {e:#}"),
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
@@ -125,12 +127,13 @@ async fn main() -> Result<()> {
 async fn tick<P: alloy::providers::Provider>(
     config: &Config,
     provider: &P,
+    guardian: Address,
     ledger: &Ledger,
     http: &reqwest::Client,
-) -> Result<()> {
+) -> Result<bool> {
     let source = Connection::open_with_flags(&config.db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let head: Option<i64> = source.query_row("SELECT MAX(number) FROM blocks", [], |r| r.get(0))?;
-    let Some(head) = head else { return Ok(()) };
+    let Some(head) = head else { return Ok(false) };
 
     // First run starts from now, so old alerts never trigger a pause.
     let cursor = match ledger.cursor()? {
@@ -141,6 +144,7 @@ async fn tick<P: alloy::providers::Provider>(
     let alerts = critical_alerts(&source, cursor)?;
     let mut groups: BTreeMap<String, Vec<Alert>> = BTreeMap::new();
     let mut newest = head.max(cursor);
+    let mut earliest_failed: Option<i64> = None;
     for alert in alerts {
         newest = newest.max(alert.block);
         groups.entry(alert.target.clone()).or_default().push(alert);
@@ -166,15 +170,21 @@ async fn tick<P: alloy::providers::Provider>(
                 Decision::Pause => {
                     let mut result: Result<String> = Err(anyhow!("not attempted"));
                     for attempt in 1..=3 {
-                        result = async {
-                            let receipt = contract.pause().send().await?.get_receipt().await?;
+                        result = match tokio::time::timeout(Duration::from_secs(30), async {
+                            // Ask the chain for the nonce, so earlier failed sends cannot leave a gap.
+                            let nonce = provider.get_transaction_count(guardian).pending().await?;
+                            let receipt = contract.pause().nonce(nonce).send().await?.get_receipt().await?;
                             anyhow::ensure!(receipt.status(), "pause reverted");
                             Ok::<String, anyhow::Error>(receipt.transaction_hash.to_string())
-                        }
-                        .await;
+                        })
+                        .await
+                        {
+                            Ok(r) => r,
+                            Err(_) => Err(anyhow!("pause timed out after 30s")),
+                        };
                         if result.is_ok() || attempt == 3 {
                             break;
-                        }
+                        };
                         tokio::time::sleep(Duration::from_secs(1)).await;
                     }
                     match result {
@@ -192,6 +202,10 @@ async fn tick<P: alloy::providers::Provider>(
         rules.dedup();
         let rules = rules.join(", ");
         let first = &group[0];
+        
+        if outcome == "failed" {
+            earliest_failed = Some(earliest_failed.map_or(first.block, |b| b.min(first.block)));
+        }
 
         ledger.record(&Action {
             at: unix_now()?,
@@ -210,6 +224,9 @@ async fn tick<P: alloy::providers::Provider>(
         if let Some(hash) = &pause_tx {
             message.push_str(&format!(", pause tx {hash}"));
         }
+        if outcome == "failed" {
+            message.push_str(" (will retry)");
+        }
         println!("{message}");
         if let Some(url) = &config.webhook {
             if let Err(e) = notify::discord(http, url, &message).await {
@@ -218,8 +235,8 @@ async fn tick<P: alloy::providers::Provider>(
         }
     }
 
-    ledger.set_cursor(newest)?;
-    Ok(())
+    ledger.set_cursor(next_cursor(newest, earliest_failed))?;
+    Ok(earliest_failed.is_some())
 }
 
 async fn check_watcher(config: &Config, http: &reqwest::Client, was_stale: &mut bool) -> Result<()> {

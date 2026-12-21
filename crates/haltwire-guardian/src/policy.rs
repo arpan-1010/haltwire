@@ -44,6 +44,14 @@ pub fn watcher_change(age_secs: i64, limit_secs: i64, was_stale: bool) -> StaleC
     }
 }
 
+/// Where the cursor goes after a tick. A failed pause holds it back so the alert is retried.
+pub fn next_cursor(newest: i64, earliest_failed_block: Option<i64>) -> i64 {
+    match earliest_failed_block {
+        Some(block) => block - 1,
+        None => newest,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +97,15 @@ mod tests {
     #[test]
     fn healthy_watcher_is_quiet() {
         assert_eq!(watcher_change(5, 20, false), StaleChange::Unchanged);
+    }
+
+    #[test]
+    fn cursor_advances_when_nothing_failed() {
+        assert_eq!(next_cursor(20, None), 20);
+    }
+
+    #[test]
+    fn cursor_stops_before_a_failed_block() {
+        assert_eq!(next_cursor(20, Some(15)), 14);
     }
 }
