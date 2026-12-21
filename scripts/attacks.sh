@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/common.sh
 LABELS=data/labels.txt
-: > "$LABELS"
+: >> "$LABELS"
 THIEF=${USERS[5]}
 
 # percent of a contract's balance, in wei

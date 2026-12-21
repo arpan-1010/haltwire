@@ -1,8 +1,8 @@
 //! Isolation Forest (Liu, Ting and Zhou, 2008).
 use serde::{Deserialize, Serialize};
 
-pub const DIMS: usize = 5;
-/// outflow_bps, reentry_depth, price_move_bps, operator_withdrawal, window_outflow_bps
+pub const DIMS: usize = 6;
+/// outflow_bps, reentry_depth, price_move_bps, operator_withdrawal, window_outflow_bps, sender_nonce
 pub type Sample = [f64; DIMS];
 
 const TREES: usize = 100;
@@ -140,12 +140,12 @@ mod tests {
 
     fn normal() -> Vec<Sample> {
         (0..200)
-            .map(|i| [(i % 20) as f64, 1.0, 0.0, f64::from(u8::from(i % 7 == 0)), (i % 10) as f64])
+            .map(|i| [(i % 20) as f64, 1.0, 0.0, f64::from(u8::from(i % 7 == 0)), (i % 10) as f64, 0.0])
             .collect()
     }
 
     fn at(outflow: f64, depth: f64, window: f64) -> Sample {
-        [outflow, depth, 0.0, 0.0, window]
+        [outflow, depth, 0.0, 0.0, window, 0.0]
     }
 
     #[test]

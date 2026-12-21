@@ -10,6 +10,7 @@ import {MockFlashLender} from "../src/mocks/MockFlashLender.sol";
 import {ReentrancyAttacker} from "../src/attackers/ReentrancyAttacker.sol";
 import {PriceAttacker} from "../src/attackers/PriceAttacker.sol";
 import {BenignTrader} from "../src/mocks/BenignTrader.sol";
+import {BoundedReentrancyAttacker} from "../src/attackers/BoundedReentrancyAttacker.sol";
 
 contract DeployDemo is Script {
     address admin;
@@ -33,6 +34,7 @@ contract DeployDemo is Script {
         vault.deposit{value: 10 ether}();
         console.log(vaultName, address(vault));
         console.log(attackerName, address(new ReentrancyAttacker(vault)));
+        console.log(string.concat("BOUNDED_", attackerName), address(new BoundedReentrancyAttacker(vault)));
     }
 
     function _operator() internal {

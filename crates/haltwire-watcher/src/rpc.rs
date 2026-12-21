@@ -49,11 +49,16 @@ pub async fn balance<P: Provider>(p: &P, who: Address, number: u64) -> Transport
     p.raw_request("eth_getBalance".into(), (who, tag(number))).await
 }
 
-/// Returns zero if the pool did not exist at that block.
+/// Returns zero if the pool did not exist, or had no reserves, at that block.
 pub async fn spot_price<P: Provider>(p: &P, amm: Address, number: u64) -> TransportResult<U256> {
     let selector = Bytes::copy_from_slice(&keccak256("spotPrice()")[..4]);
     let call = json!({ "to": amm, "data": selector });
-    let out: Bytes = p.raw_request("eth_call".into(), (call, tag(number))).await?;
+    let out: Bytes = match p.raw_request("eth_call".into(), (call, tag(number))).await {
+        Ok(out) => out,
+        // A revert (for example division by zero in an empty pool) means there is no price yet.
+        Err(e) if e.is_error_resp() => return Ok(U256::ZERO),
+        Err(e) => return Err(e),
+    };
     Ok(if out.len() == 32 { U256::from_be_slice(&out) } else { U256::ZERO })
 }
 
