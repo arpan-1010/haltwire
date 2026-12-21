@@ -56,3 +56,12 @@ pub async fn spot_price<P: Provider>(p: &P, amm: Address, number: u64) -> Transp
     let out: Bytes = p.raw_request("eth_call".into(), (call, tag(number))).await?;
     Ok(if out.len() == 32 { U256::from_be_slice(&out) } else { U256::ZERO })
 }
+
+#[derive(Debug, Deserialize)]
+pub struct Tx {
+    pub nonce: U64,
+}
+
+pub async fn transaction<P: Provider>(p: &P, hash: B256) -> TransportResult<Option<Tx>> {
+    p.raw_request("eth_getTransactionByHash".into(), (hash,)).await
+}

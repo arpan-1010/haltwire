@@ -6,6 +6,9 @@ pub struct Features {
     pub operator_withdrawal: bool,
     pub limit_hit: bool,
     pub reverted: bool,
+    pub window_outflow_bps: u32,
+    /// The sender's transaction count. A weak proxy for account age. Not used by rules.
+    pub sender_nonce: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +39,8 @@ const PRICE_MOVE_BPS: u32 = 1_000;
 /// Reentrancy and price moves are legitimate on their own.
 /// They become critical only when real value leaves the contract.
 const VALUE_AT_RISK_BPS: u32 = 500;
+const WINDOW_WARN_BPS: u32 = 500;
+const WINDOW_CRITICAL_BPS: u32 = 1_000;
 
 pub fn evaluate(f: &Features) -> Vec<Alert> {
     use Severity::{Critical, Warning};
@@ -60,6 +65,11 @@ pub fn evaluate(f: &Features) -> Vec<Alert> {
     }
     if f.operator_withdrawal && f.outflow_bps >= OPERATOR_CRITICAL_BPS {
         add("operator_withdrawal", Critical);
+    }
+    // Only when earlier transactions in the window add to this one, so a single big
+    // transaction does not raise a second alert.
+    if f.window_outflow_bps >= WINDOW_WARN_BPS && f.window_outflow_bps > f.outflow_bps {
+        add("window_outflow", if f.window_outflow_bps >= WINDOW_CRITICAL_BPS { Critical } else { Warning });
     }
     if f.limit_hit {
         add("limit_hit", Warning);
@@ -108,5 +118,23 @@ mod tests {
     fn operator_withdrawal_is_critical_above_threshold() {
         let f = Features { operator_withdrawal: true, outflow_bps: 500, ..Default::default() };
         assert_eq!(evaluate(&f), vec![Alert { rule: "operator_withdrawal", severity: Severity::Critical }]);
+    }
+
+    #[test]
+    fn slow_drain_is_critical_once_the_window_passes_the_limit() {
+        let f = Features { window_outflow_bps: 1_200, outflow_bps: 100, ..Default::default() };
+        assert_eq!(evaluate(&f), vec![Alert { rule: "window_outflow", severity: Severity::Critical }]);
+    }
+
+    #[test]
+    fn slow_drain_warns_below_the_limit() {
+        let f = Features { window_outflow_bps: 600, outflow_bps: 100, ..Default::default() };
+        assert_eq!(evaluate(&f), vec![Alert { rule: "window_outflow", severity: Severity::Warning }]);
+    }
+
+    #[test]
+    fn a_single_big_transaction_does_not_raise_the_window_rule() {
+        let f = Features { window_outflow_bps: 1_500, outflow_bps: 1_500, ..Default::default() };
+        assert!(!evaluate(&f).iter().any(|a| a.rule == "window_outflow"));
     }
 }

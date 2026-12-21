@@ -69,6 +69,7 @@ pub struct Facts {
     pub outflow_bps: i64,
     pub reentry_depth: i64,
     pub price_move_bps: i64,
+    pub window_outflow_bps: i64,
     pub operator_withdrawal: bool,
     pub limit_hit: bool,
     pub reverted: bool,
@@ -80,7 +81,7 @@ pub fn facts(conn: &Connection, tx_hash: &str, target: &str) -> rusqlite::Result
     let found = conn
         .query_row(
             "SELECT block_number, outflow_bps, reentry_depth, price_move_bps,
-                    operator_withdrawal, limit_hit, reverted
+                    operator_withdrawal, limit_hit, reverted, window_outflow_bps
              FROM observations WHERE tx_hash = ?1 AND target = ?2",
             params![tx_hash, target],
             |r| {
@@ -92,6 +93,7 @@ pub fn facts(conn: &Connection, tx_hash: &str, target: &str) -> rusqlite::Result
                     operator_withdrawal: r.get(4)?,
                     limit_hit: r.get(5)?,
                     reverted: r.get(6)?,
+                    window_outflow_bps: r.get(7)?,
                     rules: Vec::new(),
                 })
             },
@@ -151,7 +153,10 @@ mod tests {
     fn loads_facts_for_one_incident() {
         let conn = db();
         conn.execute_batch(
-            "INSERT INTO observations VALUES (1, 'a', 't', 10000, 11, 0, 0, 0, 0);",
+            "INSERT INTO observations
+             (block_number, tx_hash, target, outflow_bps, reentry_depth, price_move_bps,
+              operator_withdrawal, limit_hit, reverted)
+             VALUES (1, 'a', 't', 10000, 11, 0, 0, 0, 0);",
         )
         .unwrap();
         let f = facts(&conn, "a", "t").unwrap().unwrap();

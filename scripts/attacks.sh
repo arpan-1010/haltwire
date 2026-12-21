@@ -10,6 +10,7 @@ THIEF=${USERS[5]}
 share() { wei "$(awk -v b="$(cast balance "$1" --ether)" -v p="$2" 'BEGIN{printf "%d", b*p*10}')"; }
 
 attack() {
+  cast rpc evm_increaseTime 7200 >/dev/null
   local name=$1 from=$2; shift 2
   local hash
   hash=$(cast send "$@" --from "$from" --unlocked --json |

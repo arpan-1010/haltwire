@@ -1,12 +1,15 @@
 use haltwire_core::rules::{Alert, Features};
 use rusqlite::{params, Connection, OptionalExtension};
 use haltwire_core::schema::SCHEMA;
+use haltwire_core::primitives::U256;
 
 pub struct Record {
     pub tx_hash: String,
     pub target: String,
     pub features: Features,
     pub alerts: Vec<Alert>,
+    pub outflow_wei: String,
+    pub inflow_wei: String,
 }
 
 pub struct Store {
@@ -43,9 +46,14 @@ impl Store {
         for r in records {
             let f = &r.features;
             tx.execute(
-                "INSERT OR REPLACE INTO observations VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-                params![n, r.tx_hash, r.target, f.outflow_bps, f.reentry_depth,
-                        f.price_move_bps, f.operator_withdrawal, f.limit_hit, f.reverted],
+                "INSERT OR REPLACE INTO observations
+                 (block_number, tx_hash, target, outflow_bps, reentry_depth, price_move_bps,
+                  operator_withdrawal, limit_hit, reverted, window_outflow_bps, sender_nonce,
+                  block_time, outflow_wei, inflow_wei)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
+                params![n, r.tx_hash, r.target, f.outflow_bps, f.reentry_depth, f.price_move_bps,
+                        f.operator_withdrawal, f.limit_hit, f.reverted, f.window_outflow_bps,
+                        f.sender_nonce as i64, time as i64, r.outflow_wei, r.inflow_wei],
             )?;
             for a in &r.alerts {
                 tx.execute(
@@ -76,6 +84,24 @@ impl Store {
             [now],
         )?;
         Ok(())
+    }
+
+    /// Summed (outflow, inflow) of earlier blocks for one target since a block time.
+    pub fn window_flows(&self, target: &str, since: u64, before_block: u64) -> rusqlite::Result<(U256, U256)> {
+        let mut stmt = self.conn.prepare(
+            "SELECT outflow_wei, inflow_wei FROM observations
+             WHERE target = ?1 AND block_time >= ?2 AND block_number < ?3 AND reverted = 0",
+        )?;
+        let rows = stmt.query_map(params![target, since as i64, before_block as i64], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?;
+        let (mut out, mut inn) = (U256::ZERO, U256::ZERO);
+        for row in rows {
+            let (o, i) = row?;
+            out = out.saturating_add(U256::from_str_radix(&o, 10).unwrap_or_default());
+            inn = inn.saturating_add(U256::from_str_radix(&i, 10).unwrap_or_default());
+        }
+        Ok((out, inn))
     }
 }
 
@@ -109,5 +135,24 @@ mod tests {
         s.beat(20).unwrap();
         let at: i64 = s.conn.query_row("SELECT at FROM heartbeat WHERE name = 'watcher'", [], |r| r.get(0)).unwrap();
         assert_eq!(at, 20);
+    }
+
+    #[test]
+    fn window_flows_use_recent_earlier_blocks_only() {
+        let mut s = store();
+        let rec = |hash: &str, out: u64, inn: u64| Record {
+            tx_hash: hash.into(),
+            target: "t".into(),
+            features: Features::default(),
+            alerts: vec![],
+            outflow_wei: out.to_string(),
+            inflow_wei: inn.to_string(),
+        };
+        s.save_block(1, "a", 100, &[rec("x", 10, 1)]).unwrap();
+        s.save_block(2, "b", 5000, &[rec("y", 20, 2)]).unwrap();
+        // Window starting at time 4000 sees only block 2.
+        assert_eq!(s.window_flows("t", 4000, 3).unwrap(), (U256::from(20u64), U256::from(2u64)));
+        // Reading "before block 2" excludes block 2 itself.
+        assert_eq!(s.window_flows("t", 0, 2).unwrap().0, U256::from(10u64));
     }
 }

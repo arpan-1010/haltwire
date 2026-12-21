@@ -1,8 +1,8 @@
 //! Isolation Forest (Liu, Ting and Zhou, 2008).
 use serde::{Deserialize, Serialize};
 
-pub const DIMS: usize = 4;
-/// outflow_bps, reentry_depth, price_move_bps, operator_withdrawal
+pub const DIMS: usize = 5;
+/// outflow_bps, reentry_depth, price_move_bps, operator_withdrawal, window_outflow_bps
 pub type Sample = [f64; DIMS];
 
 const TREES: usize = 100;
@@ -140,31 +140,41 @@ mod tests {
 
     fn normal() -> Vec<Sample> {
         (0..200)
-            .map(|i| [(i % 20) as f64, 1.0, 0.0, f64::from(u8::from(i % 7 == 0))])
+            .map(|i| [(i % 20) as f64, 1.0, 0.0, f64::from(u8::from(i % 7 == 0)), (i % 10) as f64])
             .collect()
+    }
+
+    fn at(outflow: f64, depth: f64, window: f64) -> Sample {
+        [outflow, depth, 0.0, 0.0, window]
     }
 
     #[test]
     fn large_outflow_scores_higher_than_typical() {
         let forest = Forest::fit(&normal(), 1);
-        assert!(forest.score(&[9000.0, 1.0, 0.0, 0.0]) > forest.score(&[10.0, 1.0, 0.0, 0.0]));
+        assert!(forest.score(&at(9000.0, 1.0, 5.0)) > forest.score(&at(10.0, 1.0, 5.0)));
+    }
+
+    #[test]
+    fn window_outflow_is_seen_when_it_varies_in_training() {
+        let forest = Forest::fit(&normal(), 1);
+        assert!(forest.score(&at(10.0, 1.0, 9000.0)) > forest.score(&at(10.0, 1.0, 5.0)));
     }
 
     #[test]
     fn values_beyond_training_range_look_like_the_edge() {
         let forest = Forest::fit(&normal(), 1);
-        assert_eq!(forest.score(&[9000.0, 1.0, 0.0, 0.0]), forest.score(&[19.0, 1.0, 0.0, 0.0]));
+        assert_eq!(forest.score(&at(9000.0, 1.0, 5.0)), forest.score(&at(19.0, 1.0, 5.0)));
     }
 
     #[test]
     fn features_constant_in_training_are_invisible() {
         let forest = Forest::fit(&normal(), 1);
-        assert_eq!(forest.score(&[10.0, 1.0, 0.0, 0.0]), forest.score(&[10.0, 9.0, 0.0, 0.0]));
+        assert_eq!(forest.score(&at(10.0, 1.0, 5.0)), forest.score(&at(10.0, 9.0, 5.0)));
     }
 
     #[test]
     fn same_seed_and_reload_give_same_score() {
-        let x = [10.0, 1.0, 0.0, 0.0];
+        let x = at(10.0, 1.0, 5.0);
         let a = Forest::fit(&normal(), 7);
         let b = Forest::fit(&normal(), 7);
         assert_eq!(a.score(&x), b.score(&x));

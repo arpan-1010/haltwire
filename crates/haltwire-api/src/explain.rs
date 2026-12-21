@@ -41,6 +41,7 @@ pub fn prompt(f: &Facts) -> String {
         "Measured facts for one transaction on a monitored contract:\n\
          - block: {}\n\
          - net outflow: {} basis points of the contract balance before the transaction\n\
+         - net outflow over the trailing window: {} basis points of the balance at the window start\n\
          - deepest nested call into the contract: {}\n\
          - largest pool price move: {} basis points\n\
          - privileged operator withdrawal: {}\n\
@@ -49,6 +50,7 @@ pub fn prompt(f: &Facts) -> String {
          - rules triggered: {}",
         f.block,
         f.outflow_bps,
+        f.window_outflow_bps,
         f.reentry_depth,
         f.price_move_bps,
         yes_no(f.operator_withdrawal),
@@ -71,6 +73,7 @@ pub fn fallback(f: &Facts) -> String {
             "large_outflow" => format!("{} of the contract's balance left in one transaction.", percent(f.outflow_bps)),
             "price_move" => format!("A pool price moved by {} within the block.", percent(f.price_move_bps)),
             "operator_withdrawal" => "A privileged operator withdrawal moved funds.".to_string(),
+            "window_outflow" => format!("Funds kept leaving across several transactions: {} of the balance at the start of the window.", percent(f.window_outflow_bps)),
             "limit_hit" => "The on-chain outflow limit rejected a withdrawal.".to_string(),
             "unreadable_trace" => "The transaction trace was too deep to read, which can hide an attack.".to_string(),
             _ => continue,
@@ -127,6 +130,7 @@ mod tests {
             outflow_bps: 10_000,
             reentry_depth: 11,
             price_move_bps: 0,
+            window_outflow_bps: 0,
             operator_withdrawal: false,
             limit_hit: false,
             reverted: false,

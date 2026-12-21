@@ -69,6 +69,14 @@ pub fn deviation_bps(reference: U256, price: U256) -> u32 {
     bps(diff, reference)
 }
 
+/// Net outflow over a trailing window, in basis points of the balance at the window's start.
+/// `balance` is the balance before this transaction. `prior_*` are the window's earlier flows.
+pub fn window_bps(balance: U256, prior_out: U256, prior_in: U256, out: U256, inn: U256) -> u32 {
+    let opening = balance.saturating_add(prior_out).saturating_sub(prior_in);
+    let net = prior_out.saturating_add(out).saturating_sub(prior_in.saturating_add(inn));
+    bps(net, opening)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,5 +114,25 @@ mod tests {
     fn ignores_delegatecall_value() {
         let stats = run(call("DELEGATECALL", VAULT, USER, "0x5", vec![]));
         assert_eq!(stats.outflow, U256::ZERO);
+    }
+
+    #[test]
+    fn window_without_history_equals_the_single_transaction() {
+        let w = window_bps(U256::from(100u64), U256::ZERO, U256::ZERO, U256::from(10u64), U256::ZERO);
+        assert_eq!(w, 1000);
+        assert_eq!(w, bps(U256::from(10u64), U256::from(100u64)));
+    }
+
+    #[test]
+    fn window_accumulates_earlier_outflows() {
+        // Opened at 100, 6 left earlier (balance now 94), this transaction takes 5 more.
+        let w = window_bps(U256::from(94u64), U256::from(6u64), U256::ZERO, U256::from(5u64), U256::ZERO);
+        assert_eq!(w, 1100);
+    }
+
+    #[test]
+    fn window_inflows_offset_outflows() {
+        let w = window_bps(U256::from(100u64), U256::from(10u64), U256::from(10u64), U256::ZERO, U256::ZERO);
+        assert_eq!(w, 0);
     }
 }

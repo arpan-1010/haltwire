@@ -90,4 +90,5 @@ Consensus attacks, compromised compiler, stolen admin multisig, mainnet funds.
 - Getting ahead of a pending attack is never guaranteed.
 - Draining slowly below the limit can evade the on-chain check.
 - A large deposit before a new window raises the limit for that window.
-- Depositors above the limit must withdraw over several windows.
+- Depositors above the limit must withdraw over several windows.- Slow drains are partly covered: a window rule flags net outflow above 10% of the opening balance
+  within one hour. An attacker who stays below that rate, or spreads over longer than the window, still evades it.

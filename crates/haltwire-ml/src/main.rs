@@ -17,6 +17,7 @@ fn load(db: &str) -> rusqlite::Result<Vec<Row>> {
     let conn = open(db)?;
     let mut stmt = conn.prepare(
         "SELECT o.tx_hash, o.outflow_bps, o.reentry_depth, o.price_move_bps, o.operator_withdrawal,
+                o.window_outflow_bps,
                 EXISTS(SELECT 1 FROM alerts a WHERE a.tx_hash = o.tx_hash
                        AND a.target = o.target AND a.severity = 'critical')
          FROM observations o WHERE o.reverted = 0 ORDER BY o.block_number, o.tx_hash",
@@ -25,8 +26,8 @@ fn load(db: &str) -> rusqlite::Result<Vec<Row>> {
         .query_map([], |r| {
             Ok(Row {
                 tx_hash: r.get(0)?,
-                sample: [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?],
-                rules: r.get(5)?,
+                sample: [r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?],
+                rules: r.get(6)?,
             })
         })?
         .collect();
@@ -62,15 +63,15 @@ fn evaluate(db: &str, model: &str, labels: &str) -> Result<(), Box<dyn Error>> {
     let (mut attacks, mut normal) = (0u32, 0u32);
     let (mut caught, mut false_alarms) = ([0u32; 3], [0u32; 3]);
 
-    println!("{:<16} {:>8} {:>7} {:>6} {:>6}", "attack", "outflow", "score", "rules", "model");
+    println!("{:<16} {:>8} {:>8} {:>7} {:>6} {:>6}", "attack", "outflow", "window", "score", "rules", "model");
     for row in &rows {
         let by_model = model.flags(&row.sample);
         let verdicts = [row.rules, by_model, row.rules || by_model];
         let tally = match labels.get(&row.tx_hash) {
             Some(name) => {
                 attacks += 1;
-                println!("{name:<16} {:>8} {:>7.4} {:>6} {:>6}",
-                         row.sample[0], model.forest.score(&row.sample), row.rules, by_model);
+                println!("{name:<16} {:>8} {:>8} {:>7.4} {:>6} {:>6}",
+                         row.sample[0], row.sample[4], model.forest.score(&row.sample), row.rules, by_model);
                 &mut caught
             }
             None => {

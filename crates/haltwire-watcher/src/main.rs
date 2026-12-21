@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use haltwire_core::{
     primitives::{keccak256, Address, U256},
     rules::{evaluate, Alert, Features, Severity},
-    trace::{analyze, bps, deviation_bps},
+    trace::{analyze, bps, deviation_bps, window_bps},
 };
 use store::{Record, Store};
 
@@ -18,6 +18,7 @@ struct Config {
     targets: Vec<Address>,
     amm: Option<Address>,
     start_block: Option<u64>,
+    window_secs: u64,
 }
 
 impl Config {
@@ -34,6 +35,7 @@ impl Config {
             targets,
             amm: var("AMM").map(|s| s.parse()).transpose()?,
             start_block: var("START_BLOCK").map(|s| s.parse()).transpose()?,
+            window_secs: var("WINDOW_SECS").map(|s| s.parse()).transpose()?.unwrap_or(3600),
         })
     }
 }
@@ -83,9 +85,14 @@ async fn process_block<P: Provider>(p: &P, store: &mut Store, config: &Config, n
         }
     }
 
+    let block_time = block.timestamp.to::<u64>();
+    let window_start = block_time.saturating_sub(config.window_secs);
+
     let mut balances = Vec::new();
+    let mut windows = Vec::new();
     for target in &config.targets {
         balances.push(rpc::balance(p, *target, parent).await?);
+        windows.push(store.window_flows(&target.to_string(), window_start, number)?);
     }
     let reference = match config.amm {
         Some(amm) => rpc::spot_price(p, amm, parent).await?,
@@ -105,12 +112,13 @@ async fn process_block<P: Provider>(p: &P, store: &mut Store, config: &Config, n
             Err(e) if e.is_deser_error() => {
                 for target in &config.targets {
                     let alerts = vec![Alert { rule: "unreadable_trace", severity: Severity::Critical }];
-                    records.push(record(hash.to_string(), *target, Features::default(), alerts));
+                    records.push(record(hash.to_string(), *target, Features::default(), alerts, U256::ZERO, U256::ZERO));
                 }
                 continue;
             }
             Err(e) => return Err(e.into()),
         };
+        let nonce = rpc::transaction(p, *hash).await?.map_or(0, |t| t.nonce.to::<u64>());
 
         let mut price_move_bps = deviation_bps(reference, price);
         for log in &receipt.logs {
@@ -127,7 +135,9 @@ async fn process_block<P: Provider>(p: &P, store: &mut Store, config: &Config, n
             }
         }
 
-        for (target, balance) in config.targets.iter().zip(balances.iter_mut()) {
+        for ((target, balance), window) in
+            config.targets.iter().zip(balances.iter_mut()).zip(windows.iter_mut())
+        {
             let stats = analyze(&trace, *target);
             if stats.reentry_depth == 0 && stats.inflow.is_zero() && stats.outflow.is_zero() {
                 continue;
@@ -142,14 +152,18 @@ async fn process_block<P: Provider>(p: &P, store: &mut Store, config: &Config, n
                     .any(|l| l.address == *target && l.topics.first() == Some(&operator)),
                 limit_hit: stats.limit_hit,
                 reverted: receipt.status.is_zero(),
+                window_outflow_bps: window_bps(*balance, window.0, window.1, stats.outflow, stats.inflow),
+                sender_nonce: nonce,
             };
             *balance = balance.saturating_add(stats.inflow).saturating_sub(stats.outflow);
+            window.0 = window.0.saturating_add(stats.outflow);
+            window.1 = window.1.saturating_add(stats.inflow);
             let alerts = evaluate(&features);
-            records.push(record(hash.to_string(), *target, features, alerts));
+            records.push(record(hash.to_string(), *target, features, alerts, stats.outflow, stats.inflow));
         }
     }
 
-    store.save_block(number, &block.hash.to_string(), block.timestamp.to::<u64>(), &records)?;
+    store.save_block(number, &block.hash.to_string(), block_time, &records)?;
     for r in &records {
         for a in &r.alerts {
             println!("block {number} [{}] {} target={} tx={}", a.severity.as_str(), a.rule, r.target, r.tx_hash);
@@ -158,8 +172,22 @@ async fn process_block<P: Provider>(p: &P, store: &mut Store, config: &Config, n
     Ok(true)
 }
 
-fn record(tx_hash: String, target: Address, features: Features, alerts: Vec<Alert>) -> Record {
-    Record { tx_hash, target: target.to_string(), features, alerts }
+fn record(
+    tx_hash: String,
+    target: Address,
+    features: Features,
+    alerts: Vec<Alert>,
+    outflow: U256,
+    inflow: U256,
+) -> Record {
+    Record {
+        tx_hash,
+        target: target.to_string(),
+        features,
+        alerts,
+        outflow_wei: outflow.to_string(),
+        inflow_wei: inflow.to_string(),
+    }
 }
 
 fn unix_now() -> Result<i64> {
