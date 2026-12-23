@@ -27,3 +27,4 @@ code { overflow-wrap: anywhere; }
 .dot { stroke-width: 2; }
 .dot.sev-critical { fill: var(--critical); stroke: var(--critical); }
 .dot.sev-warning { fill: none; stroke: var(--warning); }
+.filters .muted { align-self: center; min-width: 5rem; }

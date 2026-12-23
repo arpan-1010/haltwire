@@ -24,7 +24,8 @@ export default function Timeline({ incidents }: { incidents: Incident[] }) {
 
   return (
     <section className="timeline">
-      <div className="filters">
+      <div className="filters" role="group" aria-label="Range">
+        <span className="muted">Range</span>
         {RANGES.map(([label, seconds]) => (
           <button key={label} aria-pressed={range === seconds} onClick={() => setRange(seconds)}>
             {label}

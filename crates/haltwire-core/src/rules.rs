@@ -39,6 +39,9 @@ const PRICE_MOVE_BPS: u32 = 1_000;
 /// Reentrancy and price moves are legitimate on their own.
 /// They become critical only when real value leaves the contract.
 const VALUE_AT_RISK_BPS: u32 = 500;
+/// Set from honest training data: twice the honest maximum, so depth or price alone is critical.
+const REENTRY_CRITICAL_DEPTH: u32 = 5;
+const PRICE_CRITICAL_BPS: u32 = 3500;
 const WINDOW_WARN_BPS: u32 = 1_000;
 const WINDOW_CRITICAL_BPS: u32 = 2_000;
 
@@ -53,7 +56,8 @@ pub fn evaluate(f: &Features) -> Vec<Alert> {
     let value_at_risk = f.outflow_bps >= VALUE_AT_RISK_BPS;
 
     if f.reentry_depth >= 2 {
-        add("reentrancy", if value_at_risk { Critical } else { Warning });
+        let extreme = f.reentry_depth >= REENTRY_CRITICAL_DEPTH;
+        add("reentrancy", if value_at_risk || extreme { Critical } else { Warning });
     }
     if f.outflow_bps >= OUTFLOW_CRITICAL_BPS {
         add("large_outflow", Critical);
@@ -61,7 +65,8 @@ pub fn evaluate(f: &Features) -> Vec<Alert> {
         add("large_outflow", Warning);
     }
     if f.price_move_bps >= PRICE_MOVE_BPS {
-        add("price_move", if value_at_risk { Critical } else { Warning });
+        let extreme = f.price_move_bps >= PRICE_CRITICAL_BPS;
+        add("price_move", if value_at_risk || extreme { Critical } else { Warning });
     }
     if f.operator_withdrawal && f.outflow_bps >= OPERATOR_CRITICAL_BPS {
         add("operator_withdrawal", Critical);
@@ -102,7 +107,7 @@ mod tests {
 
     #[test]
     fn price_move_needs_real_outflow_to_be_critical() {
-        let mut f = Features { price_move_bps: 5_000, outflow_bps: 100, ..Default::default() };
+        let mut f = Features { price_move_bps: 1_500, outflow_bps: 100, ..Default::default() };
         assert_eq!(evaluate(&f)[0].severity, Severity::Warning);
         f.outflow_bps = 600;
         assert_eq!(evaluate(&f)[0].severity, Severity::Critical);
@@ -148,5 +153,23 @@ mod tests {
     fn a_single_big_transaction_does_not_raise_the_window_rule() {
         let f = Features { window_outflow_bps: 1_500, outflow_bps: 1_500, ..Default::default() };
         assert!(!evaluate(&f).iter().any(|a| a.rule == "window_outflow"));
+    }
+
+    #[test]
+    fn extreme_depth_is_critical_without_outflow() {
+        let f = Features { reentry_depth: 12, outflow_bps: 10, ..Default::default() };
+        assert_eq!(evaluate(&f), vec![Alert { rule: "reentrancy", severity: Severity::Critical }]);
+    }
+
+    #[test]
+    fn moderate_depth_without_outflow_still_warns() {
+        let f = Features { reentry_depth: 4, outflow_bps: 10, ..Default::default() };
+        assert_eq!(evaluate(&f), vec![Alert { rule: "reentrancy", severity: Severity::Warning }]);
+    }
+
+    #[test]
+    fn extreme_price_move_is_critical_without_outflow() {
+        let f = Features { price_move_bps: 100_000, outflow_bps: 10, ..Default::default() };
+        assert_eq!(evaluate(&f), vec![Alert { rule: "price_move", severity: Severity::Critical }]);
     }
 }

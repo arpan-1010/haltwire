@@ -60,7 +60,8 @@ export default function Home() {
 
       <SimulatePanel />
 
-      <div className="filters">
+      <div className="filters" role="group" aria-label="Severity">
+        <span className="muted">Severity</span>
         {FILTERS.map((f) => (
           <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
             {f}
