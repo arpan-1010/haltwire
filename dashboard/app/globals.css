@@ -20,4 +20,10 @@ ol { list-style: none; padding: 0; display: grid; gap: 8px; }
 code { overflow-wrap: anywhere; }
 .badge { font-size: 0.75rem; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
 .explain { margin-top: 8px; }
-.sim { margin: 24px 0 0; }
+.sim { margin: 24px 0 0; }.timeline svg { width: 100%; height: auto; }
+.timeline .filters { margin-bottom: 4px; }
+.lane { stroke: var(--line); stroke-width: 1; }
+.lane-label { font-size: 11px; fill: var(--muted); }
+.dot { stroke-width: 2; }
+.dot.sev-critical { fill: var(--critical); stroke: var(--critical); }
+.dot.sev-warning { fill: none; stroke: var(--warning); }

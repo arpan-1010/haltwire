@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import IncidentCard from "../components/IncidentCard";
 import SimulatePanel from "../components/SimulatePanel";
+import Timeline from "../components/Timeline";
 import { getJson, Health, type Alert, type Stats } from "../lib/api";
 import { groupIncidents } from "../lib/incidents";
 import { healthWarnings } from "../lib/health";
@@ -67,6 +68,7 @@ export default function Home() {
         ))}
       </div>
 
+      <Timeline incidents={incidents} />
       {alerts.isSuccess && incidents.length === 0 && <p className="muted">No incidents.</p>}
       <ol>
         {incidents.map((i) => (

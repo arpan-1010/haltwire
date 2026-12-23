@@ -153,6 +153,7 @@ async fn health(State(s): State<Shared>) -> Result<Json<Health>, ApiError> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    let _ = dotenvy::dotenv(); // loads .env from the current directory or a parent
     let var = |k: &str| std::env::var(k).ok();
     let llm = var("LLM_BASE_URL")
         .map(|base_url| -> Result<LlmConfig> {

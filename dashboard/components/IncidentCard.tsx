@@ -19,7 +19,7 @@ export default function IncidentCard({ incident: i }: { incident: Incident }) {
   });
 
   return (
-    <li className={`card ${i.severity}`}>
+    <li id={`incident-${i.key}`} className={`card ${i.severity}`}>
       <b>{i.severity.toUpperCase()}</b>: {i.rules.join(", ")}
       <div className="muted">
         Block {i.block} at {new Date(i.time * 1000).toLocaleTimeString()}

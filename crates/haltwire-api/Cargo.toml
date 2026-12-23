@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.105"
 axum = "0.8"
+dotenvy = "0.15.7"
 haltwire-core = { version = "0.1.0", path = "../haltwire-core" }
 reqwest = { version = "0.13.5", features = ["json"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }

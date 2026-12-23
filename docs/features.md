@@ -27,3 +27,9 @@
   so warning is 1000, critical is 2000, and the transaction itself must take funds out.
   Consequence: rules cannot pause on a 1%-per-5-minutes drain (it peaks near 1134 bps in 12 steps).
   The on-chain limiter is the hard stop for that case.
+- Replication (new eval seeds, 31 attacks, 3 seeds): detected 22.0 with the nonce vs 18.3 without, false alarms 15.2 both.
+  Fresh-account twins score about 0.023 lower with the nonce, so it is not detecting new accounts. Mechanism unknown.
+  Decide for the final model after real-transaction data (9e).
+- Replication (new eval seeds, 31 attacks, 3 seeds): detected 22.0 with the nonce vs 18.3 without, false alarms 15.2 both.
+  Fresh-account twins score about 0.023 lower with the nonce, so it is not detecting new accounts. Mechanism unknown.
+  Decide for the final model after real-transaction data (9e).
