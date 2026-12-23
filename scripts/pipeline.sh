@@ -63,7 +63,7 @@ fresh_chain
 DB_PATH=data/eval.db TARGETS="$VAULT_A,$VAULT_B,$LENDER" AMM="$AMM" START_BLOCK=1 \
   target/debug/haltwire-watcher > /tmp/haltwire-watcher-eval.log 2>&1 &
 PIDS+=($!)
-bash scripts/traffic.sh 400 123 && bash scripts/trader_traffic.sh 200 321 && bash scripts/fresh_traffic.sh 30 9 \
+bash scripts/traffic.sh 400 555 && bash scripts/trader_traffic.sh 200 777 && bash scripts/fresh_traffic.sh 30 11 \
   && bash scripts/small_attacks.sh && bash scripts/attacks.sh && bash scripts/sweep.sh && bash scripts/drain.sh \
   || { echo "attack run failed"; exit 1; }
 wait_synced data/eval.db || { echo "watcher did not catch up"; exit 1; }

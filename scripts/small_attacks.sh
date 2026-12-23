@@ -29,10 +29,14 @@ attack reentry_lo  old "$BOUNDED_ATTACKER_A" "attack(uint256)" 4 --value "$(wei 
 attack reentry_mid old "$BOUNDED_ATTACKER_A" "attack(uint256)" 4 --value "$(wei 100)"
 
 # Price manipulation with a tiny borrow (3 ETH): the price moves a lot, little value leaves.
-attack price_small old "$ATTACKER_PRICE" "attack(uint256,uint256,uint256)" 200ether 1ether 3ether
+attack price_mid old "$ATTACKER_PRICE" "attack(uint256,uint256,uint256)" 200ether 1ether 3ether
 
 # The same attacks from brand-new accounts (nonce 0).
 fresh_account "haltwire-fresh-attacker-reentry"
 attack fresh_reentry_lo "$KEY" "$BOUNDED_ATTACKER_A" "attack(uint256)" 4 --value "$(wei 20)"
 fresh_account "haltwire-fresh-attacker-price"
-attack fresh_price_small "$KEY" "$ATTACKER_PRICE" "attack(uint256,uint256,uint256)" 200ether 1ether 3ether
+attack fresh_price_mid "$KEY" "$ATTACKER_PRICE" "attack(uint256,uint256,uint256)" 200ether 1ether 3ether
+
+# Minimal outflow (under about 90 bps), so only depth or price could reveal them.
+attack reentry_deep old "$BOUNDED_ATTACKER_A" "attack(uint256)" 12 --value "$(wei 1)"
+attack price_tiny   old "$ATTACKER_PRICE" "attack(uint256,uint256,uint256)" 200ether "$(wei 250)" "$(wei 500)"

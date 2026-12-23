@@ -39,8 +39,8 @@ const PRICE_MOVE_BPS: u32 = 1_000;
 /// Reentrancy and price moves are legitimate on their own.
 /// They become critical only when real value leaves the contract.
 const VALUE_AT_RISK_BPS: u32 = 500;
-const WINDOW_WARN_BPS: u32 = 500;
-const WINDOW_CRITICAL_BPS: u32 = 1_000;
+const WINDOW_WARN_BPS: u32 = 1_000;
+const WINDOW_CRITICAL_BPS: u32 = 2_000;
 
 pub fn evaluate(f: &Features) -> Vec<Alert> {
     use Severity::{Critical, Warning};
@@ -68,7 +68,7 @@ pub fn evaluate(f: &Features) -> Vec<Alert> {
     }
     // Only when earlier transactions in the window add to this one, so a single big
     // transaction does not raise a second alert.
-    if f.window_outflow_bps >= WINDOW_WARN_BPS && f.window_outflow_bps > f.outflow_bps {
+    if f.outflow_bps > 0 && f.window_outflow_bps >= WINDOW_WARN_BPS && f.window_outflow_bps > f.outflow_bps {
         add("window_outflow", if f.window_outflow_bps >= WINDOW_CRITICAL_BPS { Critical } else { Warning });
     }
     if f.limit_hit {
@@ -121,15 +121,27 @@ mod tests {
     }
 
     #[test]
-    fn slow_drain_is_critical_once_the_window_passes_the_limit() {
-        let f = Features { window_outflow_bps: 1_200, outflow_bps: 100, ..Default::default() };
+    fn slow_drain_is_critical_far_above_honest_levels() {
+        let f = Features { window_outflow_bps: 2_200, outflow_bps: 100, ..Default::default() };
         assert_eq!(evaluate(&f), vec![Alert { rule: "window_outflow", severity: Severity::Critical }]);
     }
 
     #[test]
-    fn slow_drain_warns_below_the_limit() {
-        let f = Features { window_outflow_bps: 600, outflow_bps: 100, ..Default::default() };
+    fn slow_drain_warns_between_the_two_levels() {
+        let f = Features { window_outflow_bps: 1_200, outflow_bps: 100, ..Default::default() };
         assert_eq!(evaluate(&f), vec![Alert { rule: "window_outflow", severity: Severity::Warning }]);
+    }
+
+    #[test]
+    fn honest_level_window_raises_nothing() {
+        let f = Features { window_outflow_bps: 800, outflow_bps: 100, ..Default::default() };
+        assert!(evaluate(&f).is_empty());
+    }
+
+    #[test]
+    fn a_transaction_that_takes_nothing_out_raises_no_window_alert() {
+        let f = Features { window_outflow_bps: 1_500, outflow_bps: 0, ..Default::default() };
+        assert!(!evaluate(&f).iter().any(|a| a.rule == "window_outflow"));
     }
 
     #[test]
