@@ -1,5 +1,6 @@
 mod rpc;
 mod store;
+mod anomaly;
 
 use std::time::Duration;
 
@@ -17,6 +18,7 @@ struct Config {
     db_path: String,
     targets: Vec<Address>,
     amm: Option<Address>,
+    model: Option<haltwire_ml::Model>,
     start_block: Option<u64>,
     window_secs: u64,
 }
@@ -34,6 +36,7 @@ impl Config {
             db_path: var("DB_PATH").unwrap_or_else(|| "haltwire.db".into()),
             targets,
             amm: var("AMM").map(|s| s.parse()).transpose()?,
+            model: var("MODEL_PATH").map(|p| anomaly::load(&p)).transpose()?,
             start_block: var("START_BLOCK").map(|s| s.parse()).transpose()?,
             window_secs: var("WINDOW_SECS").map(|s| s.parse()).transpose()?.unwrap_or(3600),
         })
@@ -158,7 +161,10 @@ async fn process_block<P: Provider>(p: &P, store: &mut Store, config: &Config, n
             *balance = balance.saturating_add(stats.inflow).saturating_sub(stats.outflow);
             window.0 = window.0.saturating_add(stats.outflow);
             window.1 = window.1.saturating_add(stats.inflow);
-            let alerts = evaluate(&features);
+            let mut alerts = evaluate(&features);
+            if let Some(model) = &config.model {
+                alerts.extend(anomaly::anomaly(model, &features));
+            }
             records.push(record(hash.to_string(), *target, features, alerts, stats.outflow, stats.inflow));
         }
     }

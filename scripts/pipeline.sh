@@ -60,7 +60,7 @@ echo; echo "== B. evaluation on a fresh chain =="
 rm -f data/eval.db*
 : > data/labels.txt
 fresh_chain
-DB_PATH=data/eval.db TARGETS="$VAULT_A,$VAULT_B,$LENDER" AMM="$AMM" START_BLOCK=1 \
+MODEL_PATH=data/model-s42.json DB_PATH=data/eval.db TARGETS="$VAULT_A,$VAULT_B,$LENDER" AMM="$AMM" START_BLOCK=1 \
   target/debug/haltwire-watcher > /tmp/haltwire-watcher-eval.log 2>&1 &
 PIDS+=($!)
 bash scripts/traffic.sh 400 888 && bash scripts/trader_traffic.sh 200 999 && bash scripts/fresh_traffic.sh 30 13 \

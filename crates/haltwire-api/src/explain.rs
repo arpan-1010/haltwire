@@ -74,6 +74,7 @@ pub fn fallback(f: &Facts) -> String {
             "price_move" => format!("A pool price moved by {} within the block.", percent(f.price_move_bps)),
             "operator_withdrawal" => "A privileged operator withdrawal moved funds.".to_string(),
             "window_outflow" => format!("Funds kept leaving across several transactions: {} of the balance at the start of the window.", percent(f.window_outflow_bps)),
+            "model_anomaly" => "The anomaly model found this transaction unusual compared with normal traffic. This is a warning, not proof of an attack.".to_string(),
             "limit_hit" => "The on-chain outflow limit rejected a withdrawal.".to_string(),
             "unreadable_trace" => "The transaction trace was too deep to read, which can hide an attack.".to_string(),
             _ => continue,

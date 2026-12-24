@@ -2070,6 +2070,7 @@ dependencies = [
  "alloy",
  "anyhow",
  "haltwire-core",
+ "haltwire-ml",
  "rusqlite",
  "serde",
  "serde_json",

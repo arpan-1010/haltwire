@@ -8,7 +8,6 @@ use std::{
 };
 
 use alloy::{
-    network::ReceiptResponse,
     primitives::Address,
     providers::ProviderBuilder,
     signers::local::PrivateKeySigner,
