@@ -1,16 +1,21 @@
 mod demo;
 mod explain;
 mod queries;
+mod ratelimit;
 
 use std::{
     collections::HashMap,
+    net::SocketAddr,
     sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result};
 use axum::{
-    extract::{Query, State},
-    http::StatusCode,
+    extract::{ConnectInfo, Query, Request, State},
+    http::{header, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -27,6 +32,8 @@ struct AppState {
     llm: Option<LlmConfig>,
     demo: Option<DemoConfig>,
     cache: Mutex<HashMap<(String, String), Explanation>>,
+    limiter: ratelimit::Limiter,
+    limits: ratelimit::Limits,
 }
 
 type Shared = Arc<AppState>;
@@ -165,6 +172,51 @@ async fn actions(State(s): State<Shared>, Query(q): Query<ActionQuery>) -> Json<
     Json(read(s.guardian_db.clone(), move |c| queries::actions(c, limit)).await.unwrap_or_default())
 }
 
+fn client_ip(req: &Request, peer: SocketAddr, trust_forwarded: bool) -> String {
+    if trust_forwarded {
+        if let Some(first) = req
+            .headers()
+            .get("x-forwarded-for")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(',').next())
+        {
+            return first.trim().to_string();
+        }
+    }
+    peer.ip().to_string()
+}
+
+/// Limits the two expensive endpoints. Everything else passes straight through.
+async fn rate_limit(
+    State(s): State<Shared>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let ip = client_ip(&req, peer, s.limits.trust_forwarded);
+    let now = Instant::now();
+    let minute = Duration::from_secs(60);
+    let verdict = match req.uri().path() {
+        "/api/explain" => s
+            .limiter
+            .check(&format!("explain:{ip}"), s.limits.explain_per_min, minute, now)
+            .and_then(|_| {
+                s.limiter.check("explain:*", s.limits.explain_global_per_hour, Duration::from_secs(3600), now)
+            }),
+        "/api/simulate" => s.limiter.check(&format!("simulate:{ip}"), s.limits.simulate_per_min, minute, now),
+        _ => Ok(()),
+    };
+    match verdict {
+        Ok(()) => next.run(req).await,
+        Err(wait) => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, wait.to_string())],
+            format!("rate limit reached, retry in {wait} s"),
+        )
+            .into_response(),
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let _ = dotenvy::dotenv(); // loads .env from the current directory or a parent
@@ -186,6 +238,8 @@ async fn main() -> Result<()> {
         llm,
         demo: DemoConfig::from_env()?,
         cache: Mutex::new(HashMap::new()),
+        limiter: ratelimit::Limiter::new(),
+        limits: ratelimit::Limits::from_env(|k| std::env::var(k).ok()),
     });
     println!("llm {}, demo mode {}", state.llm.is_some(), state.demo.is_some());
 
@@ -198,10 +252,11 @@ async fn main() -> Result<()> {
         .route("/api/simulate", post(simulate))
         .route("/api/health", get(health))
         .route("/api/actions", get(actions))
-        .with_state(state);
+        .with_state(state.clone())
+        .layer(middleware::from_fn_with_state(state, rate_limit));
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     println!("API listening on http://{bind}");
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
     Ok(())
 }
