@@ -1,0 +1,16 @@
+building...
+1	1232	0	1	yes
+2	955	0	1	yes
+3	895	1	0	yes
+4	964	1	0	yes
+5	678	0	0	yes
+6	555	0	0	yes
+7	735	0	0	yes
+8	482	0	0	yes
+9	687	1	0	yes
+10	741	0	0	yes
+
+paused in time: 10 of 10 rounds (waited up to 30 s each)
+time from mined attack to paused vault (ms): min 482  median 735  p95 1232  max 1232
+per-round table: /tmp/haltwire-latency/results.tsv (alert_s and guardian_s have 1-second resolution)
+note: Anvil mines instantly. On a real chain add up to one block time (12 s on Ethereum) before the watcher sees the block.
