@@ -8,8 +8,9 @@ import { layoutTimeline, RANGES } from "../lib/timeline";
 const WIDTH = 860;
 const LEFT = 90;
 const RIGHT = 16;
-const LANE = 34;
-const TOP = 12;
+const ROW = 24;
+const LANE_PAD = 10;
+const TOP = 8;
 
 const short = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`;
 const clock = (t: number) => new Date(t * 1000).toLocaleString();
@@ -24,10 +25,18 @@ export default function Timeline({
   const [range, setRange] = useState<number>(3600);
   if (incidents.length === 0) return null;
 
-  const { dots, lanes, start, end } = layoutTimeline(incidents, range);
-  const height = TOP + lanes.length * LANE + 28;
+  const { dots, lanes, rows, start, end } = layoutTimeline(incidents, range);
+
+  // Top edge of each lane, so lanes with stacked dots get more height.
+  const laneTop: number[] = [];
+  let y = TOP;
+  rows.forEach((r, n) => {
+    laneTop[n] = y;
+    y += r * ROW + LANE_PAD;
+  });
+  const height = y + 20;
   const plot = WIDTH - LEFT - RIGHT - 16;
-  const laneY = (n: number) => TOP + n * LANE + LANE / 2;
+  const rowY = (lane: number, row: number) => laneTop[lane] + row * ROW + ROW / 2;
 
   return (
     <section className="timeline">
@@ -41,20 +50,20 @@ export default function Timeline({
       </div>
       <p className="muted">
         Counted back from the newest incident. Filled dot: critical. Hollow dot: warning. Ring: guardian paused.
-        Dashed ring: pause failed.
+        Dashed ring: pause failed. Incidents close together are stacked in rows.
       </p>
       <svg viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label="Timeline of incidents by contract">
         {lanes.map((target, n) => (
           <g key={target}>
-            <line x1={LEFT} x2={WIDTH - RIGHT} y1={laneY(n)} y2={laneY(n)} className="lane" />
-            <text x={LEFT - 8} y={laneY(n) + 4} textAnchor="end" className="lane-label">
+            <line x1={LEFT} x2={WIDTH - RIGHT} y1={rowY(n, 0)} y2={rowY(n, 0)} className="lane" />
+            <text x={LEFT - 8} y={rowY(n, 0) + 4} textAnchor="end" className="lane-label">
               {short(target)}
             </text>
           </g>
         ))}
         {dots.map((d) => {
           const cx = LEFT + 8 + d.x * plot;
-          const cy = laneY(d.lane);
+          const cy = rowY(d.lane, d.row);
           const r = d.severity === "critical" ? 7 : 5;
           const outcome = outcomes[d.key]?.outcome;
           return (
@@ -71,10 +80,10 @@ export default function Timeline({
             </a>
           );
         })}
-        <text x={LEFT} y={height - 8} className="lane-label">
+        <text x={LEFT} y={height - 6} className="lane-label">
           {clock(start)}
         </text>
-        <text x={WIDTH - RIGHT} y={height - 8} textAnchor="end" className="lane-label">
+        <text x={WIDTH - RIGHT} y={height - 6} textAnchor="end" className="lane-label">
           {clock(end)}
         </text>
       </svg>

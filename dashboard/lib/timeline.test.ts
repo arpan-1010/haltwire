@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
 import type { Incident } from "./incidents";
-import { layoutTimeline } from "./timeline";
+import { layoutTimeline, MAX_ROWS } from "./timeline";
 
 const incident = (key: string, target: string, time: number): Incident => ({
   key,
@@ -36,5 +36,35 @@ describe("layoutTimeline", () => {
     );
     expect(lanes).toEqual(["t1", "t2"]);
     expect(dots.map((d) => d.lane)).toEqual([0, 1, 0]);
+  });
+
+  test("stacks dots that would overlap into separate rows", () => {
+    const { dots, rows } = layoutTimeline(
+      [incident("a", "t", 100), incident("b", "t", 100), incident("c", "t", 100)],
+      0,
+    );
+    expect(dots.map((d) => d.row)).toEqual([0, 1, 2]);
+    expect(rows).toEqual([3]);
+  });
+
+  test("keeps well-separated dots on one row", () => {
+    const { dots, rows } = layoutTimeline([incident("a", "t", 0), incident("b", "t", 1000)], 0);
+    expect(dots.map((d) => d.row)).toEqual([0, 0]);
+    expect(rows).toEqual([1]);
+  });
+
+  test("stacks each lane independently", () => {
+    const { rows } = layoutTimeline(
+      [incident("a", "t1", 100), incident("b", "t1", 100), incident("c", "t2", 100)],
+      0,
+    );
+    expect(rows).toEqual([2, 1]);
+  });
+
+  test("caps the number of rows", () => {
+    const many = Array.from({ length: 9 }, (_, i) => incident(`k${i}`, "t", 100));
+    const { dots, rows } = layoutTimeline(many, 0);
+    expect(Math.max(...dots.map((d) => d.row))).toBe(MAX_ROWS - 1);
+    expect(rows).toEqual([MAX_ROWS]);
   });
 });
