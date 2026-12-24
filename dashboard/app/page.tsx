@@ -5,9 +5,10 @@ import { useState } from "react";
 import IncidentCard from "../components/IncidentCard";
 import SimulatePanel from "../components/SimulatePanel";
 import Timeline from "../components/Timeline";
-import { getJson, Health, type Alert, type Stats } from "../lib/api";
-import { groupIncidents } from "../lib/incidents";
+import { latestByIncident } from "../lib/actions";
+import { getJson, type Alert, type GuardianAction, type Health, type Stats } from "../lib/api";
 import { healthWarnings } from "../lib/health";
+import { groupIncidents } from "../lib/incidents";
 
 const FILTERS = ["all", "critical", "warning"] as const;
 
@@ -19,6 +20,11 @@ export default function Home() {
     queryFn: () => getJson<Stats>("/api/stats"),
     refetchInterval: 2000,
   });
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: () => getJson<Health>("/api/health"),
+    refetchInterval: 2000,
+  });
   const alerts = useQuery({
     queryKey: ["alerts", filter],
     queryFn: () =>
@@ -26,19 +32,21 @@ export default function Home() {
     refetchInterval: 2000,
     placeholderData: keepPreviousData,
   });
-
-  const health = useQuery({
-    queryKey: ["health"],
-    queryFn: () => getJson<Health>("/api/health"),
+  const actions = useQuery({
+    queryKey: ["actions"],
+    queryFn: () => getJson<GuardianAction[]>("/api/actions"),
     refetchInterval: 2000,
   });
 
   const incidents = groupIncidents(alerts.data ?? []);
+  const outcomes = latestByIncident(actions.data ?? []);
+  const pauses = (actions.data ?? []).filter((a) => a.outcome === "paused").length;
   const cards = [
     ["Last block", stats.data?.last_block],
     ["Transactions", stats.data?.transactions],
     ["Critical alerts", stats.data?.critical],
     ["Warnings", stats.data?.warning],
+    ["Guardian pauses", actions.data ? pauses : undefined],
     ["Avg delay (s)", stats.data?.avg_delay_seconds?.toFixed(1)],
   ] as const;
 
@@ -69,11 +77,12 @@ export default function Home() {
         ))}
       </div>
 
-      <Timeline incidents={incidents} />
+      <Timeline incidents={incidents} outcomes={outcomes} />
+
       {alerts.isSuccess && incidents.length === 0 && <p className="muted">No incidents.</p>}
       <ol>
         {incidents.map((i) => (
-          <IncidentCard key={i.key} incident={i} />
+          <IncidentCard key={i.key} incident={i} action={outcomes[i.key]} />
         ))}
       </ol>
     </main>

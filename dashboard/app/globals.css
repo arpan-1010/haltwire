@@ -28,3 +28,6 @@ code { overflow-wrap: anywhere; }
 .dot.sev-critical { fill: var(--critical); stroke: var(--critical); }
 .dot.sev-warning { fill: none; stroke: var(--warning); }
 .filters .muted { align-self: center; min-width: 5rem; }
+.ring { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.ring.failed { stroke-dasharray: 3 2; }
+.guardian { margin-top: 4px; font-weight: 600; }

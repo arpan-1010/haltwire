@@ -151,6 +151,20 @@ async fn health(State(s): State<Shared>) -> Result<Json<Health>, ApiError> {
     Ok(Json(Health { watcher_age_seconds: age(watcher), guardian_age_seconds: age(guardian) }))
 }
 
+#[derive(Deserialize)]
+struct ActionQuery {
+    limit: Option<u32>,
+}
+
+/// Empty until the guardian has run. Never an error, so the dashboard stays quiet without one.
+async fn actions(State(s): State<Shared>, Query(q): Query<ActionQuery>) -> Json<Vec<queries::ActionRow>> {
+    if !std::path::Path::new(&*s.guardian_db).exists() {
+        return Json(Vec::new());
+    }
+    let limit = q.limit.unwrap_or(200).clamp(1, 500);
+    Json(read(s.guardian_db.clone(), move |c| queries::actions(c, limit)).await.unwrap_or_default())
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let _ = dotenvy::dotenv(); // loads .env from the current directory or a parent
@@ -183,6 +197,7 @@ async fn main() -> Result<()> {
         .route("/api/explain", get(explain))
         .route("/api/simulate", post(simulate))
         .route("/api/health", get(health))
+        .route("/api/actions", get(actions))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;

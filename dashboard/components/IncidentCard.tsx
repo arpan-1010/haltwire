@@ -2,10 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { getJson, type Explanation } from "../lib/api";
+import { actionText } from "../lib/actions";
+import { getJson, type Explanation, type GuardianAction } from "../lib/api";
 import type { Incident } from "../lib/incidents";
 
-export default function IncidentCard({ incident: i }: { incident: Incident }) {
+export default function IncidentCard({ incident: i, action }: { incident: Incident; action?: GuardianAction }) {
   const [asked, setAsked] = useState(false);
   const explain = useQuery({
     queryKey: ["explain", i.txHash, i.target],
@@ -26,6 +27,17 @@ export default function IncidentCard({ incident: i }: { incident: Incident }) {
       </div>
       <div>Contract <code>{i.target}</code></div>
       <div>Transaction <code>{i.txHash}</code></div>
+      {action && (
+        <div className="guardian" role={action.outcome === "failed" ? "alert" : undefined}>
+          {actionText(action)}
+          {action.pause_tx && (
+            <>
+              {" "}
+              <code>{action.pause_tx}</code>
+            </>
+          )}
+        </div>
+      )}
 
       {!asked && <button onClick={() => setAsked(true)}>Explain</button>}
       {explain.isLoading && <p className="muted">Explaining...</p>}

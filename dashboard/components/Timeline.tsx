@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Outcomes } from "../lib/actions";
 import type { Incident } from "../lib/incidents";
 import { layoutTimeline, RANGES } from "../lib/timeline";
 
@@ -13,7 +14,13 @@ const TOP = 12;
 const short = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`;
 const clock = (t: number) => new Date(t * 1000).toLocaleString();
 
-export default function Timeline({ incidents }: { incidents: Incident[] }) {
+export default function Timeline({
+  incidents,
+  outcomes = {},
+}: {
+  incidents: Incident[];
+  outcomes?: Outcomes;
+}) {
   const [range, setRange] = useState<number>(3600);
   if (incidents.length === 0) return null;
 
@@ -32,7 +39,10 @@ export default function Timeline({ incidents }: { incidents: Incident[] }) {
           </button>
         ))}
       </div>
-      <p className="muted">Counted back from the newest incident. Filled dot: critical. Hollow dot: warning.</p>
+      <p className="muted">
+        Counted back from the newest incident. Filled dot: critical. Hollow dot: warning. Ring: guardian paused.
+        Dashed ring: pause failed.
+      </p>
       <svg viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label="Timeline of incidents by contract">
         {lanes.map((target, n) => (
           <g key={target}>
@@ -42,18 +52,25 @@ export default function Timeline({ incidents }: { incidents: Incident[] }) {
             </text>
           </g>
         ))}
-        {dots.map((d) => (
-          <a key={d.key} href={`#incident-${d.key}`}>
-            <circle
-              cx={LEFT + 8 + d.x * plot}
-              cy={laneY(d.lane)}
-              r={d.severity === "critical" ? 7 : 5}
-              className={`dot sev-${d.severity}`}
-            >
-              <title>{d.label}</title>
-            </circle>
-          </a>
-        ))}
+        {dots.map((d) => {
+          const cx = LEFT + 8 + d.x * plot;
+          const cy = laneY(d.lane);
+          const r = d.severity === "critical" ? 7 : 5;
+          const outcome = outcomes[d.key]?.outcome;
+          return (
+            <a key={d.key} href={`#incident-${d.key}`}>
+              {(outcome === "paused" || outcome === "failed") && (
+                <circle cx={cx} cy={cy} r={r + 4} className={`ring ${outcome}`} />
+              )}
+              <circle cx={cx} cy={cy} r={r} className={`dot sev-${d.severity}`}>
+                <title>
+                  {d.label}
+                  {outcome ? `. Guardian: ${outcome}` : ""}
+                </title>
+              </circle>
+            </a>
+          );
+        })}
         <text x={LEFT} y={height - 8} className="lane-label">
           {clock(start)}
         </text>

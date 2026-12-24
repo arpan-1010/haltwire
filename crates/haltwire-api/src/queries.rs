@@ -117,6 +117,39 @@ pub fn guardian_beat(conn: &Connection) -> rusqlite::Result<Option<i64>> {
     conn.query_row("SELECT value FROM state WHERE key = 'heartbeat'", [], |r| r.get(0)).optional()
 }
 
+#[derive(Debug, Serialize)]
+pub struct ActionRow {
+    pub at: i64,
+    pub target: String,
+    pub tx_hash: String,
+    pub rules: String,
+    pub outcome: String,
+    pub pause_tx: Option<String>,
+    pub block_time: i64,
+}
+
+/// Guardian actions, newest first. Reads the guardian's own database.
+pub fn actions(conn: &Connection, limit: u32) -> rusqlite::Result<Vec<ActionRow>> {
+    let mut stmt = conn.prepare(
+        "SELECT at, target, tx_hash, rules, outcome, pause_tx, block_time
+         FROM actions ORDER BY id DESC LIMIT ?1",
+    )?;
+    let rows = stmt
+        .query_map(params![limit], |r| {
+            Ok(ActionRow {
+                at: r.get(0)?,
+                target: r.get(1)?,
+                tx_hash: r.get(2)?,
+                rules: r.get(3)?,
+                outcome: r.get(4)?,
+                pause_tx: r.get(5)?,
+                block_time: r.get(6)?,
+            })
+        })?
+        .collect();
+    rows
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,5 +213,24 @@ mod tests {
         assert_eq!(guardian_beat(&conn).unwrap(), None);
         conn.execute_batch("INSERT INTO state VALUES ('heartbeat', 7);").unwrap();
         assert_eq!(guardian_beat(&conn).unwrap(), Some(7));
+    }
+
+    #[test]
+    fn reads_guardian_actions_newest_first() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE actions (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, target TEXT NOT NULL,
+                 tx_hash TEXT NOT NULL, rules TEXT NOT NULL, outcome TEXT NOT NULL,
+                 pause_tx TEXT, block_time INTEGER NOT NULL);
+             INSERT INTO actions (at, target, tx_hash, rules, outcome, pause_tx, block_time)
+               VALUES (10, 't', 'a', 'reentrancy', 'failed', NULL, 9);
+             INSERT INTO actions (at, target, tx_hash, rules, outcome, pause_tx, block_time)
+               VALUES (20, 't', 'a', 'reentrancy', 'paused', '0xpause', 9);",
+        )
+        .unwrap();
+        let rows = actions(&conn, 10).unwrap();
+        assert_eq!(rows[0].outcome, "paused");
+        assert_eq!(rows[0].pause_tx.as_deref(), Some("0xpause"));
+        assert_eq!(rows[1].outcome, "failed");
     }
 }

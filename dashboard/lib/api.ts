@@ -40,3 +40,13 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 export type Health = { watcher_age_seconds: number | null; guardian_age_seconds: number | null };
+
+export type GuardianAction = {
+  at: number;
+  target: string;
+  tx_hash: string;
+  rules: string;
+  outcome: string;
+  pause_tx: string | null;
+  block_time: number;
+};
