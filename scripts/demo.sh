@@ -18,6 +18,10 @@ for port in 8545 4000 3000; do
   if (echo > "/dev/tcp/127.0.0.1/$port") 2>/dev/null; then echo "Port $port is in use. Stop whatever is using it first."; exit 1; fi
 done
 
+if pgrep -f "next dev" >/dev/null; then
+  echo "A Next.js dev server is already running. Stop it first: pkill -f 'next dev'"; exit 1
+fi
+
 PIDS=(); DASH=""
 cleanup() {
   echo; echo "stopping..."

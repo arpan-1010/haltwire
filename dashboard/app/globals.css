@@ -252,7 +252,7 @@ section[id], .block[id], div[id="timeline"] { scroll-margin-top: 96px; }
 .footer { background: var(--surface); border-top: 1px solid var(--line); margin-top: 24px; }
 .footer-inner {
   max-width: 1120px; margin: 0 auto; padding: 40px 24px 28px;
-  display: grid; grid-template-columns: 1.6fr 1fr 1.4fr; gap: 40px;
+  display: grid; grid-template-columns: 1.6fr 0.8fr 0.8fr 1.4fr; gap: 40px;
 }
 .footer-brand p { color: var(--muted); margin-top: 14px; max-width: 360px; }
 .footer .brand-logo { width: 36px; height: 36px; border-radius: 10px; }

@@ -1,0 +1,9 @@
+Haltwire Sepolia deployment (2026-12-25T13:40:38Z)
+vault:      0xDe9C66Dc5B354654188C2D865A1EF26909779E81
+admin:      0xB704f24B145B5F6955Be6D07582d6330925b91a0
+guardian:   0x961c81169C6e8d71Cd9C4a84c06730C47D417128
+verified:   yes
+pause tx:   0xe8ed5fdf3316802333a139121e0be8039b2a35d1974eccf1ec07c54140f0f491
+unpause tx: 0xa76c46ac1e5d829c11fc287fa96328753fe98b3e395d085174180ac3750c72d5
+https://sepolia.etherscan.io/address/0xDe9C66Dc5B354654188C2D865A1EF26909779E81#code
+checks passed: 5 failed: 0

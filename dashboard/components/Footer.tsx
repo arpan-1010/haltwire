@@ -1,9 +1,16 @@
 import Image from "next/image";
 
+const REPO = "https://github.com/arpan-1010/haltwire";
+
 const LINKS = [
   ["Overview", "#overview"],
   ["Timeline", "#timeline"],
   ["Incidents", "#incidents"],
+] as const;
+
+const PROJECT = [
+  ["GitHub", REPO],
+  ["Evaluation", `${REPO}/blob/main/docs/evaluation.md`],
 ] as const;
 
 export default function Footer() {
@@ -29,6 +36,19 @@ export default function Footer() {
             {LINKS.map(([label, href]) => (
               <li key={href}>
                 <a href={href}>{label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <nav className="footer-col" aria-label="Project">
+          <h3>Project</h3>
+          <ul>
+            {PROJECT.map(([label, href]) => (
+              <li key={href}>
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {label}
+                </a>
               </li>
             ))}
           </ul>
