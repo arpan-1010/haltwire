@@ -5,7 +5,7 @@ All results come from a local Anvil chain with deliberately vulnerable contracts
 ## Setup
 
 - **Model:** Isolation Forest with 6 features: outflow, reentrancy depth, price move, operator-withdrawal flag, outflow over a trailing hour (`window_outflow_bps`), and the sender's nonce.
-- **Training data:** 1,037 honest transactions in `data/train.db`, from scripted users, a benign trader contract, and fresh-account traffic. The alert threshold is the 99th percentile of the model's scores on a held-out fifth of that data. The exact value is stored in the model file, for example `data/model-s42.json`.
+- **Training data:** 1,037 honest transactions in `data/train.db`, from scripted users, a benign trader contract, and fresh-account traffic. The alert threshold is the 99th percentile of the model's scores on a held-out fifth of that data. The threshold is 0.6446 for the seed-42 model, 0.6392 for seed 43 and 0.6461 for seed 44 (stored in each `data/model-s*.json`).
 - **Evaluation data:** a fresh chain with different random seeds (888, 999, 13), 678 honest transactions and 31 labelled attacks. The attacks are reentrancy, price manipulation, operator withdrawals, operator sweeps of 0.5 to 10% of funds, and slow drains in several steps. Some come in small variants and in "fresh account" variants.
 - **Rule thresholds that came from training data:** reentrancy critical depth 5 (twice the honest maximum of 2, plus 1) and price-move critical 3500 bps (twice the honest maximum of 1717, rounded up to 500). The rolling-window rule warns at 1000 bps and goes critical at 2000 bps.
 - **Seeds:** the model was trained with three seeds, with and without the sender-nonce feature.

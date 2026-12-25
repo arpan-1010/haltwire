@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/haltwire-logo.png" alt="Haltwire" width="420">
+</p>
+
 # Haltwire
 
 Haltwire watches DeFi contracts for exploit-like transactions and automatically pauses a protected contract when it sees a critical one. It is a research prototype that runs on a local Anvil chain.

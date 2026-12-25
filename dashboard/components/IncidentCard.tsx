@@ -5,6 +5,9 @@ import { useState } from "react";
 import { actionText } from "../lib/actions";
 import { getJson, type Explanation, type GuardianAction } from "../lib/api";
 import type { Incident } from "../lib/incidents";
+import CopyButton from "./CopyButton";
+
+const short = (s: string) => (s.length > 22 ? `${s.slice(0, 10)}…${s.slice(-8)}` : s);
 
 export default function IncidentCard({ incident: i, action }: { incident: Incident; action?: GuardianAction }) {
   const [asked, setAsked] = useState(false);
@@ -20,36 +23,63 @@ export default function IncidentCard({ incident: i, action }: { incident: Incide
   });
 
   return (
-    <li id={`incident-${i.key}`} className={`card ${i.severity}`}>
-      <b>{i.severity.toUpperCase()}</b>: {i.rules.join(", ")}
-      <div className="muted">
-        Block {i.block} at {new Date(i.time * 1000).toLocaleTimeString()}
+    <li id={`incident-${i.key}`} className={`incident sev-${i.severity}`}>
+      <div className="incident-head">
+        <span className={`sev-badge ${i.severity}`}>{i.severity}</span>
+        <div className="rules">
+          {i.rules.map((r) => (
+            <span className="chip" key={r}>{r}</span>
+          ))}
+        </div>
+        <span className="time">
+          Block {i.block} · {new Date(i.time * 1000).toLocaleTimeString()}
+        </span>
       </div>
-      <div>Contract <code>{i.target}</code></div>
-      <div>Transaction <code>{i.txHash}</code></div>
+
+      <dl className="meta">
+        <div>
+          <dt>Contract</dt>
+          <dd>
+            <code title={i.target}>{short(i.target)}</code>
+            <CopyButton value={i.target} label="contract address" />
+          </dd>
+        </div>
+        <div>
+          <dt>Transaction</dt>
+          <dd>
+            <code title={i.txHash}>{short(i.txHash)}</code>
+            <CopyButton value={i.txHash} label="transaction hash" />
+          </dd>
+        </div>
+      </dl>
+
       {action && (
-        <div className="guardian" role={action.outcome === "failed" ? "alert" : undefined}>
-          {actionText(action)}
-          {action.pause_tx && (
-            <>
-              {" "}
-              <code>{action.pause_tx}</code>
-            </>
-          )}
+        <div
+          className={`guardian-chip ${action.outcome}`}
+          role={action.outcome === "failed" ? "alert" : undefined}
+        >
+          <span>{actionText(action)}</span>
+          {action.pause_tx && <code title={action.pause_tx}>{short(action.pause_tx)}</code>}
         </div>
       )}
 
-      {!asked && <button onClick={() => setAsked(true)}>Explain</button>}
-      {explain.isLoading && <p className="muted">Explaining...</p>}
-      {explain.isError && <p role="alert">Could not load an explanation.</p>}
-      {explain.data && (
-        <div className="explain">
-          <span className="badge">
-            {explain.data.source === "llm" ? "AI-generated, may be wrong" : "Automatic summary"}
-          </span>
-          <p>{explain.data.text}</p>
-        </div>
-      )}
+      <div>
+        {!asked && (
+          <button className="btn" onClick={() => setAsked(true)}>
+            Explain this incident
+          </button>
+        )}
+        {explain.isLoading && <p className="muted">Explaining...</p>}
+        {explain.isError && <p className="error-text" role="alert">Could not load an explanation.</p>}
+        {explain.data && (
+          <div className="explain">
+            <span className="badge">
+              {explain.data.source === "llm" ? "AI-generated, may be wrong" : "Automatic summary"}
+            </span>
+            <p>{explain.data.text}</p>
+          </div>
+        )}
+      </div>
     </li>
   );
 }
