@@ -52,6 +52,7 @@ All numbers are from the local lab with synthetic attacks and synthetic honest t
 - **False alarms on real honest traffic are unmeasured.** The only real pool replayed was too quiet to tell. The lab number comes from synthetic traffic.
 - **Tracing needs a trace-capable node.** Free RPC tiers do not offer `debug_traceTransaction`, so the live demo uses local Anvil. A Sepolia deploy would cover the contracts only.
 - **Not audited.** The lab contracts are deliberately vulnerable. Do not use them with real funds.
+- **Public testnet:** one guarded vault is deployed and verified on Sepolia, with the pause roles checked on-chain. See `docs/deployment.md`.
 
 ## Documents
 
