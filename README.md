@@ -357,7 +357,6 @@ It needs `ALCHEMY_URL` in `.env` (a free Alchemy archive endpoint is enough for 
 
 | Problem | Fix |
 |---|---|
-| `Port 3000 is in use` or a second `next dev` error | An earlier dashboard is still running. `pkill -f "next dev"`, then start again |
 | `Port 8545 is in use` | Another Anvil is running. Stop it first |
 | API prints `llm false` although keys are in `.env` | Run the API from the repository root so it finds `.env` |
 | Dashboard shows "Watcher is not reporting" | The watcher is stopped, or `DB_PATH` differs between watcher and API |
@@ -365,7 +364,6 @@ It needs `ALCHEMY_URL` in `.env` (a free Alchemy archive endpoint is enough for 
 | `eth_getLogs` is limited to 10 blocks | Free-tier Alchemy limit. The replay scripts use the Transfers API instead |
 | Sepolia deploy fails with "code storage out of gas" | Raise `--gas-estimate-multiplier` in `scripts/sepolia.sh` |
 | Faucet sends nothing | Some faucets need a mainnet balance. Use one that does not, and check the address on Etherscan |
-| Tab icon does not update | Browsers cache favicons. Close the tab and open a new one |
 
 ## Documents
 
